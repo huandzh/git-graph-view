@@ -1,5 +1,6 @@
 mod cli;
 mod config;
+mod graph;
 mod hooks;
 
 use clap::Parser;
@@ -81,34 +82,126 @@ fn handle_repo(cmd: &RepoCommands, cfg: &mut config::Config) -> Result<(), Strin
 }
 
 fn handle_branch(cmd: &BranchCommands) -> Result<(), String> {
+    let repo_path = resolve_repo_path()?;
     match cmd {
         BranchCommands::List {} => {
-            println!("Branch list — not yet implemented");
+            let branches = graph::engine::list_branches(&repo_path)?;
+            for b in &branches {
+                println!("{b}");
+            }
             Ok(())
         }
         BranchCommands::Status { name, all } => {
-            println!("Branch status — not yet implemented (name={name:?}, all={all})");
-            Ok(())
+            if *all {
+                let branches = graph::engine::list_branches(&repo_path)?;
+                for b in &branches {
+                    if b == "HEAD" { continue; }
+                    let (ahead, behind) = graph::engine::branch_ahead_behind(&repo_path, b)?;
+                    let merged = graph::engine::is_branch_merged(&repo_path, b)?;
+                    let status = if merged { "merged" } else { "unmerged" };
+                    println!("{b}: {ahead} ahead, {behind} behind → {status}");
+                }
+                Ok(())
+            } else if let Some(branch_name) = name {
+                let (ahead, behind) = graph::engine::branch_ahead_behind(&repo_path, branch_name)?;
+                let merged = graph::engine::is_branch_merged(&repo_path, branch_name)?;
+                if merged {
+                    println!("Branch '{branch_name}' is merged into HEAD. (0 ahead, 0 behind)");
+                } else {
+                    println!("Branch '{branch_name}' is {ahead} ahead, {behind} behind → unmerged");
+                }
+                Ok(())
+            } else {
+                // Default: show status for current branch
+                let current = get_current_branch()?;
+                let (ahead, behind) = graph::engine::branch_ahead_behind(&repo_path, &current)?;
+                let merged = graph::engine::is_branch_merged(&repo_path, &current)?;
+                println!("Current branch '{current}': {ahead} ahead, {behind} behind");
+                if merged { println!("  → merged"); } else { println!("  → unmerged"); }
+                Ok(())
+            }
         }
         BranchCommands::Diff { name, base } => {
-            println!("Branch diff — not yet implemented ({name} vs {base:?})");
+            let base_ref = base.as_deref().unwrap_or("main");
+            let status = std::process::Command::new("git")
+                .args(["-C", repo_path.to_str().unwrap(), "diff", &format!("{base_ref}..{name}")])
+                .status()
+                .map_err(|e| format!("failed to run git diff: {e}"))?;
+            if !status.success() {
+                return Err("git diff failed".to_string());
+            }
             Ok(())
         }
         BranchCommands::Merged { name } => {
-            println!("Branch merged check — not yet implemented ({name})");
-            Ok(())
+            let merged = graph::engine::is_branch_merged(&repo_path, name)?;
+            if merged {
+                println!("Branch '{name}' is merged into HEAD");
+                Ok(())
+            } else {
+                let (ahead, behind) = graph::engine::branch_ahead_behind(&repo_path, name)?;
+                let msg = format!("Branch '{name}' is NOT merged into HEAD ({ahead} ahead, {behind} behind)");
+                println!("{msg}");
+                Err(msg)
+            }
         }
     }
 }
 
 fn handle_report(cmd: &ReportCommands) -> Result<(), String> {
+    let repo_path = resolve_repo_path()?;
+    let graph = graph::engine::run_git_log(&repo_path)?;
     match cmd {
-        ReportCommands::Status { format, repo } => {
-            println!("Report status — not yet implemented (format={format:?}, repo={repo:?})");
+        ReportCommands::Status { format, repo: _ } => {
+            let fmt = format.as_deref().unwrap_or("text");
+            match fmt {
+                "json" => {
+                    let json = serde_json::to_string_pretty(&graph.nodes)
+                        .map_err(|e| format!("JSON error: {e}"))?;
+                    println!("{json}");
+                }
+                "mermaid" => {
+                    let md = graph::engine::graph_to_mermaid(&graph, false);
+                    println!("{md}");
+                }
+                _ => {
+                    // Text summary
+                    let branches = graph::engine::list_branches(&repo_path)?;
+                    println!("Repository: {}", repo_path.display());
+                    println!("Branches: {}", branches.len());
+                    println!("Commits: {}", graph.nodes.len());
+                    println!();
+                    for b in &branches {
+                        if b == "HEAD" { continue; }
+                        let merged = graph::engine::is_branch_merged(&repo_path, b)?;
+                        let (ahead, behind) = graph::engine::branch_ahead_behind(&repo_path, b)?;
+                        let status = if merged {
+                            "✓ merged".to_string()
+                        } else {
+                            format!("⟳ {ahead} ahead, {behind} behind")
+                        };
+                        println!("  {b:30} {status}");
+                    }
+                }
+            }
             Ok(())
         }
         ReportCommands::Graph { format, output: _, compress } => {
-            println!("Report graph — not yet implemented (format={format:?}, compress={compress})");
+            let fmt = format.as_deref().unwrap_or("ascii");
+            match fmt {
+                "mermaid" => {
+                    let md = graph::engine::graph_to_mermaid(&graph, *compress);
+                    println!("{md}");
+                }
+                "json" => {
+                    let json = serde_json::to_string_pretty(&graph.nodes)
+                        .map_err(|e| format!("JSON error: {e}"))?;
+                    println!("{json}");
+                }
+                _ => {
+                    // ASCII graph
+                    print!("{graph}");
+                }
+            }
             Ok(())
         }
     }
@@ -124,6 +217,30 @@ fn handle_hook(cmd: &HookCommands) -> Result<(), String> {
             println!("post-merge:  {}", if pm { "installed" } else { "not installed" });
             Ok(())
         }
+    }
+}
+
+fn resolve_repo_path() -> Result<std::path::PathBuf, String> {
+    if let Ok(repo) = std::env::var("GIT_GRAPH_REPO") {
+        return Ok(std::path::PathBuf::from(repo));
+    }
+    std::env::current_dir().map_err(|e| format!("cannot get current dir: {e}"))
+}
+
+fn get_current_branch() -> Result<String, String> {
+    let output = std::process::Command::new("git")
+        .args(["branch", "--show-current"])
+        .output()
+        .map_err(|e| format!("failed to get current branch: {e}"))?;
+    if output.status.success() {
+        let branch = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if branch.is_empty() {
+            Ok("main".to_string())
+        } else {
+            Ok(branch)
+        }
+    } else {
+        Ok("main".to_string())
     }
 }
 
