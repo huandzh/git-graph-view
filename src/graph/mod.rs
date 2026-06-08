@@ -32,6 +32,7 @@ pub struct Ref {
 pub enum EdgeStyle {
     Direct,
     Merge,
+    #[allow(dead_code)]
     Branch,
 }
 

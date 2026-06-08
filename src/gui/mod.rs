@@ -40,7 +40,7 @@ impl GraphApp {
 pub const NODE_RADIUS: f32 = 6.0;
 pub const COLUMN_GAP: f32 = 60.0;
 pub const ROW_GAP: f32 = 40.0;
-pub const LABEL_HEIGHT: f32 = 20.0;
+// pub const LABEL_HEIGHT: f32 = 20.0;
 
 /// Compute screen position for a commit node
 pub fn node_pos(node: &CommitNode, index: usize) -> egui::Pos2 {

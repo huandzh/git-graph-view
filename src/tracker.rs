@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::time::Duration;
+// use std::time::Duration;
 use std::collections::HashMap;
 
 use crate::graph::GraphData;
@@ -7,7 +7,7 @@ use crate::graph::GraphData;
 pub struct RepoTracker {
     config_dir: PathBuf,
     repos: Vec<PathBuf>,
-    refresh_interval: Duration,
+    // refresh_interval: Duration,
     pub cached_graphs: HashMap<PathBuf, GraphData>,
 }
 
@@ -24,22 +24,22 @@ impl RepoTracker {
         Self {
             config_dir,
             repos: config.tracked_repos.clone(),
-            refresh_interval: Duration::from_secs(config.auto_refresh_interval.unwrap_or(30)),
+            // refresh_interval: Duration::from_secs(config.auto_refresh_interval.unwrap_or(30)),
             cached_graphs: HashMap::new(),
         }
     }
 
-    pub fn set_repos(&mut self, repos: Vec<PathBuf>) {
-        self.repos = repos;
-    }
+    // pub fn set_repos(&mut self, repos: Vec<PathBuf>) {
+    //     self.repos = repos;
+    // }
 
-    pub fn set_interval(&mut self, secs: u64) {
-        self.refresh_interval = Duration::from_secs(secs);
-    }
+    // pub fn set_interval(&mut self, secs: u64) {
+    //     self.refresh_interval = Duration::from_secs(secs);
+    // }
 
-    pub fn refresh_interval(&self) -> Duration {
-        self.refresh_interval
-    }
+    // pub fn refresh_interval(&self) -> Duration {
+    //     self.refresh_interval
+    // }
 
     pub fn tracked_repos(&self) -> &[PathBuf] {
         &self.repos

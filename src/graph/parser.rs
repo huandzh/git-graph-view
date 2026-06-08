@@ -1,6 +1,6 @@
 use crate::graph::{CommitNode, Edge, EdgeStyle, GraphData, Ref};
 
-const GRAPH_CHARS: &[char] = &['*', '|', '\\', '/', '-', '.', ' '];
+// const GRAPH_CHARS: &[char] = &['*', '|', '\\', '/', '-', '.', ' '];
 
 /// Parse the output of `git log --graph --oneline --all --decorate` with custom pretty format.
 ///
