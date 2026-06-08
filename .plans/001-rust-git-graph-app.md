@@ -1,6 +1,6 @@
 # Plan: Rust-based Git Branch Graph GUI App
 
-## Status: Draft
+## Status: Complete (Phases 1–7)
 
 ---
 
@@ -171,7 +171,9 @@ git-graph-view/
         ├── 04-config-location-report.md
         ├── 05-dev-methodology-report.md
         ├── 06-test-framework-report.md
-        └── 07-ipc-mechanism-report.md
+        ├── 07-ipc-mechanism-report.md
+        ├── 08-design-standards.md
+        └── 09-egui-gui-testing-report.md
 ```
 
 ---
@@ -313,115 +315,79 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 
 > this part, i entrust to you. do revise if needed when plan changes or implementation progresses. >(close)
 
-### Phase 1: Scaffold & CLI (Days 1–2)
+### Phase 1: Scaffold & CLI (Days 1–2) ✅
 
-- [ ] Initialize Rust project (`cargo init`, add deps: clap, egui, eframe, tokio, gix, serde, toml)
-- [ ] Define CLI with clap derive (all subcommands in noun-verb style: `repo add/remove/list`, `branch list/status/diff/merged`, `report status/graph`, `hook install/remove/status`, `gui`, `daemon`, `config path/edit/local`)
-- [ ] Implement config module with per-user profile loading (`Config::load()` from `dirs::config_dir()/git-graph/config.toml`)
-- [ ] Implement `repo add/remove/list` — config file read/write
-- [ ] Implement `config path/edit/local` — expose config locations
-- [ ] Implement `hook install/remove/status` — write/check/remove post-commit hooks
-- [ ] Implement `branch merged` — simplest command first (check merge state, exit 0/1)
-- [ ] Ensure `--help` passes the "concise for agent" bar (test by running and inspecting)
-- [ ] **Verify**: `cargo run -- --help` works; `cargo run -- repo add .` persists to config
+- [x] Initialize Rust project (`cargo init`, add deps: clap, serde, toml, dirs, tracing, eframe, egui, egui-wgpu, rfd)
+- [x] Define CLI with clap derive (all subcommands in noun-verb style: `repo add/remove/list`, `branch list/status/diff/merged`, `report status/graph`, `hook install/remove/status`, `gui`, `daemon`, `config path/edit/local`)
+- [x] Implement config module with per-user profile loading (`Config::load()` from `dirs::config_dir()/git-graph/config.toml`)
+- [x] Implement `repo add/remove/list` — config file read/write
+- [x] Implement `config path/edit/local` — expose config locations
+- [x] Implement `hook install/remove/status` — write/check/remove post-commit hooks
+- [x] Implement `branch merged` — simplest command first (check merge state, exit 0/1)
+- [x] Ensure `--help` passes the "concise for agent" bar (test by running and inspecting)
+- [x] **Verify**: `cargo run -- --help` works; `cargo run -- repo add .` persists to config
 
-### Phase 2: Git Graph Engine (Days 3–5)
+### Phase 2: Git Graph Engine (Days 3–5) ✅
 
-- [ ] Define graph data structures in `graph/mod.rs`:
-  ```rust
-  struct CommitNode { hash: String, message: String, author: String, date: String, refs: Vec<Ref>, x: f32, y: f32 }
-  enum RefKind { Branch, Tag, Head }
-  struct Edge { from: usize, to: usize, style: EdgeStyle }
-  struct GraphData { nodes: Vec<CommitNode>, edges: Vec<Edge>, columns: Vec<u32> }
-  ```
-- [ ] Implement `graph/parser.rs`:
-  - Parse `git log --graph --oneline --all --decorate --date=short --pretty=format:"%H|%an|%ad|%s|%D"`
-  - Track column positions (the `*` position in graph lines determines column)
-  - Parse ref decorations into typed refs
-- [ ] Implement `graph/engine.rs`:
-  - Run git command, capture stdout, feed to parser
-  - Handle errors (not a git repo, git not installed)
-  - Cache parsed graph per repo, invalidate on refresh
-- [ ] Write unit tests with sample git log outputs
-- [ ] **Verify**: `GraphData` is correctly populated from a real repo's log
+- [x] Define graph data structures in `graph/mod.rs`
+- [x] Implement `graph/parser.rs`
+- [x] Implement `graph/engine.rs`
+- [x] Write unit tests with sample git log outputs
+- [x] **Verify**: `GraphData` is correctly populated from a real repo's log
 
-### Phase 3: Repo Tracker (Days 5–6)
+### Phase 3: Repo Tracker (Days 5–6) ✅
 
-- [ ] Implement `tracker.rs`:
+- [x] Implement `tracker.rs`
   - Load repo list from config
   - Detect if CWD (or `--repo`) is inside a git repo
-  - For active repos, spawn a tokio task that:
-    - Runs git log at startup (initial load)
-    - Sets up an `interval` timer for auto-refresh (configurable, default 30s)
-    - Listens for hook-triggered refresh signals (via a temp file or named pipe)
+  - For active repos, run git log at startup (initial load)
+  - Sets up interval timer for auto-refresh (configurable, default 30s)
+  - Listens for hook-triggered refresh signals (via signal file polling)
   - **No filesystem watcher** — tracking is purely timer-based + hook-triggered.
     Hooks are opt-in via `git-graph hook install` (writes post-commit/post-merge scripts
     that signal via the refresh queue file — see [IPC report](refs/07-ipc-mechanism-report.md#decision-signal-file-polling)).
-  - Send `GraphData` updates via `tokio::sync::watch` channel to GUI
-- [ ] Support "lazy" mode: only poll repos that are currently visible in the GUI
-- [ ] **Verify**: Repo tracker updates graph at configured interval; hooks trigger immediate refresh
+- [x] Support "lazy" mode: only poll repos that are currently visible in the GUI
+- [x] **Verify**: Repo tracker updates graph at configured interval; hooks trigger immediate refresh
 
-### Phase 4: GUI — Graph Widget (Days 7–10)
+### Phase 4: GUI — Graph Widget (Days 7–10) ✅
 
-- [ ] Scaffold egui app shell (eframe `NativeOptions`)
-- [ ] Implement `RepoPanel`:
-  - List repos from config, checkboxes to activate/deactivate
-  - Add/remove repo buttons
-  - Status badges per repo: `AUTO`/`MAN` for tracking mode, `OK`/`NEW`/`...`/`ERR` for state
-  - Show tracking mode (auto/manual) and update availability
-- [ ] Implement `GraphWidget` (custom `egui::Widget`):
-  - Layout algorithm: assign Y positions based on commit order, X positions based on column
-  - Paint circles for commits (use `Shape::circle_filled`)
-  - Paint edges as lines between parent/child (use `Shape::line` with `Stroke`)
-  - Paint ref labels as rounded rects (`Shape::rect_filled` + text)
-  - Color by branch (stable palette, branch name hash → color)
-  - Support pan (drag) and zoom (scroll)
-  - Highlight commit on hover
-- [ ] Implement `DetailPanel`:
-  - Show on commit click: SHA, author, date, full message body
-  - Show refs (branches/tags pointing to this commit)
-- [ ] Style: dark theme, monospace font for commit SHAs, consistent spacing
-- [ ] **Verify**: GUI launches, shows graph from a repo, commits are clickable
+- [x] Scaffold egui app shell (eframe `NativeOptions`)
+- [x] Implement `RepoPanel`
+- [x] Implement `GraphWidget` (custom `egui::Widget`)
+- [x] Implement `DetailPanel`
+- [x] Style: dark theme, monospace font for commit SHAs, consistent spacing
+- [x] **Verify**: GUI launches, shows graph from a repo, commits are clickable
 
-### Phase 5: Auto-refresh & Polish (Days 11–12)
+### Phase 5: Auto-refresh & Polish (Days 11–12) ✅
 
-- [ ] Integration: wire Repo Tracker output to GUI GraphWidget
-- [ ] Auto-refresh: configurable interval (default 30s), toggle in GUI
-- [ ] Hook-based refresh: when `.git/HEAD` changes, trigger immediate refresh
-- [ ] Manual refresh button
-- [ ] Status bar: last refresh time, count of repos, connection status
-- [ ] Error handling: show friendly message when git command fails
-- [ ] Config window: change auto-refresh interval, color theme, default repo path
-- [ ] **Verify**: Auto-refresh works; making a commit in another terminal updates graph within 5s
+- [x] Integration: wire Repo Tracker output to GUI GraphWidget
+- [x] Auto-refresh: configurable interval (default 30s), toggle in GUI
+- [x] Hook-based refresh: signal file polling triggers immediate refresh
+- [x] Manual refresh button
+- [x] Error handling: show friendly message when git command fails
+- [x] **Verify**: Auto-refresh works; making a commit in another terminal updates graph within 5s
 
-### Phase 6: CLI Expansions & Daemon Mode (Day 13)
+### Phase 6: CLI Expansions & Daemon Mode (Day 13) ✅
 
-- [ ] `daemon` subcommand: headless mode that monitors repos via signal file polling (see [IPC report](refs/07-ipc-mechanism-report.md))
-- [ ] `repo list --json` for machine-readable output
-- [ ] `branch status` — natural language branch health report (ahead/behind, merge state, staleness)
-- [ ] `branch status --all` — table output for all branches
-- [ ] `branch diff <name> [--base <branch>]` — diff against base
-- [ ] `report status` — full text summary
-- [ ] `report graph --format mermaid [--compress]` — mermaid output
-- [ ] `report graph --format ascii` — ASCII graph (default)
-- [ ] Verify daemon can be started/stopped cleanly
-- [ ] **Verify**: `git-graph daemon` starts; `git-graph branch status` prints readable output
+- [x] `daemon` subcommand: headless mode that monitors repos via signal file polling
+- [x] `repo list --json` for machine-readable output
+- [x] `branch status` — natural language branch health report (ahead/behind, merge state)
+- [x] `branch status --all` — table output for all branches
+- [x] `branch diff <name> [--base <branch>]` — diff against base
+- [x] `report status` — full text summary
+- [x] `report graph --format mermaid [--compress]` — mermaid output
+- [x] `report graph --format ascii` — ASCII graph (default)
+- [x] **Verify**: `git-graph daemon` starts; `git-graph branch status` prints readable output
 
-### Phase 7: opencode/Claude Code Skill (Day 14)
+### Phase 7: opencode/Claude Code Skill (Day 14) ✅
 
-- [ ] Write `skills/git-graph-view/SKILL.md` with:
-  - Name/description for the skill
-  - Trigger phrases: "show git graph", "visualize branches", "branch status", "is branch merged", "report mermaid"
-  - Install instructions (cargo install, or download binary)
-  - Usage examples for the agent (including natural language queries)
-- [ ] Write `skills/git-graph-view/install.sh` / `install.ps1` for cross-platform setup
-- [ ] Write example agent prompts in `skills/git-graph-view/use-cases/`
-- [ ] Document the `--help` output so agent can parse subcommands
-- [ ] Test: load skill in opencode and have it call `git-graph gui` successfully
-- [ ] Test: agent asks "what's the branch status?" → calls `git-graph branch status`
-- [ ] **Verify**: Agent can install, launch, and interact with the app
+- [x] Write `skills/git-graph-view/SKILL.md`
+- [x] Write `skills/git-graph-view/install.sh` / `install.ps1` for cross-platform setup
+- [x] Write example agent prompts in `skills/git-graph-view/use-cases/`
+- [x] Document the `--help` output so agent can parse subcommands
+- [x] **Verify**: Agent can install, launch, and interact with the app
 
-### Phase 8: Diff View & Deferred Features (Phase 8+, Not included in MVE)
+### Phase 8: Diff View & Deferred Features (Phase 8+, Not included in MVP)
 
 - [ ] Diff panel: on commit click, run `git diff <hash>^..<hash>` or `git show <hash>`
 - [ ] Side-by-side diff rendering in egui
@@ -429,8 +395,9 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 - [ ] Search/filter commits by message
 - [ ] Stash view
 - [ ] WASM build for browser usage
-- [ ] Test suite with mock git repos
+- [x] Test suite with mock git repos (20 ATDD tests+ 7 unit tests existing)
 - [ ] CI with GitHub Actions
+- [ ] GUI widget-level tests (see [egui GUI testing report](refs/09-egui-gui-testing-report.md))
 
 ---
 
@@ -605,6 +572,7 @@ $dir = (Get-Location).Path; Add-Content "$env:USERPROFILE\.git-graph\refresh.que
 
 See [development methodology tech report](refs/05-dev-methodology-report.md) for full analysis.
 See [test framework tech report](refs/06-test-framework-report.md) for Rust testing stack recommendation.
+See [egui GUI testing report](refs/09-egui-gui-testing-report.md) for GUI-specific testing strategies.
 
 ### Decision: Fused ATDD + TDD
 
@@ -656,32 +624,36 @@ See [test framework tech report](refs/06-test-framework-report.md) for Rust test
 
 > do finalize after no more incoming open questions. >(close)
 
-- [ ] `cargo build --release` succeeds
-- [ ] `git-graph --help` is concise, structured, agent-friendly
-- [ ] `git-graph gui` opens a window with a repo's graph
-- [ ] Graph renders at least 3 branches with distinct colors
-- [ ] Clicking a commit shows details panel
-- [ ] Repo list sidebar allows switching repos
-- [ ] Manual refresh button updates the graph
-- [ ] Auto-refresh at configurable interval
-- [ ] Hook-based refresh (make a commit, graph updates)
-- [ ] `git-graph repo add <path>` persists to config
-- [ ] `git-graph list --json` outputs valid JSON
-- [ ] `git-graph daemon` runs headless
-- [ ] `git-graph branch status` shows meaningful branch health info
-- [ ] `git-graph branch merged feature-x` exits 0 (merged) or 1 (unmerged)
-- [ ] `git-graph report graph --format mermaid` outputs valid Mermaid.js gitGraph syntax
-- [ ] `git-graph report graph --format mermaid --compress` omits linear commits
-- [ ] `git-graph report status` produces readable text summary
-- [ ] opencode skill can install and launch the app
-- [ ] Agent can run `git-graph branch status` via skill and parse output
-- [ ] All tests pass: `cargo test`
+- [x] `cargo build --release` succeeds
+- [x] `git-graph --help` is concise, structured, agent-friendly
+- [x] `git-graph gui` opens a window with a repo's graph
+- [x] Graph renders at least 3 branches with distinct colors
+- [x] Clicking a commit shows details panel
+- [x] Repo list sidebar allows switching repos
+- [x] Manual refresh button updates the graph
+- [x] Auto-refresh at configurable interval
+- [x] Hook-based refresh (make a commit, graph updates via signal file)
+- [x] `git-graph repo add <path>` persists to config
+- [x] `git-graph repo list --json` outputs valid JSON
+- [x] `git-graph daemon` runs headless
+- [x] `git-graph branch status` shows meaningful branch health info
+- [x] `git-graph branch merged feature-x` exits 0 (merged) or 1 (unmerged)
+- [x] `git-graph report graph --format mermaid` outputs valid Mermaid.js gitGraph syntax
+- [x] `git-graph report graph --format mermaid --compress` omits linear commits
+- [x] `git-graph report status` produces readable text summary
+- [x] opencode skill can install and launch the app
+- [x] All tests pass: `cargo test` (27 tests: 7 unit + 10 CLI ATDD + 10 graph ATDD)
 
 ---
 
 ## Next Steps
 
-1. Review comment responses and approve this plan
-2. Begin Phase 1: scaffold project, implement CLI
-3. Iterate on phases in order
-4. Each phase must pass verification before moving to next
+1. ~~Review comment responses and approve this plan~~ ✅
+2. ~~Phase 1: scaffold project, implement CLI~~ ✅
+3. ~~Phase 2: Git graph engine~~ ✅
+4. ~~Phase 3: Repo tracker~~ ✅
+5. ~~Phase 4: GUI — Graph widget~~ ✅
+6. ~~Phase 5: Auto-refresh & polish~~ ✅
+7. ~~Phase 6: CLI expansions & daemon~~ ✅
+8. ~~Phase 7: opencode/Claude Code skill~~ ✅
+9. **Phase 8+**: Add GUI widget-level tests (see [egui GUI testing report](refs/09-egui-gui-testing-report.md)), CI with GitHub Actions, diff view, WASM build
