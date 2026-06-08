@@ -41,6 +41,10 @@ impl RepoTracker {
         self.refresh_interval
     }
 
+    pub fn tracked_repos(&self) -> &[PathBuf] {
+        &self.repos
+    }
+
     pub fn check_hook_signals(&self) -> Vec<PathBuf> {
         let queue_path = self.config_dir.join("refresh.queue");
         if !queue_path.exists() {

@@ -1,5 +1,5 @@
 use egui::{Ui, CornerRadius, Frame};
-use crate::gui::{PANEL_BG, DIM_TEXT, SURFACE, TEXT_COLOR, SELECTION_BG, ACCENT};
+use crate::gui::{PANEL_BG, DIM_TEXT, SURFACE, TEXT_COLOR, SELECTION_BG, ACCENT, ACCENT_GREEN, ACCENT_ORANGE};
 
 pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
     let panel_frame = Frame {
@@ -15,7 +15,8 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
             ui.heading("Repositories");
             ui.separator();
 
-            let repos = state.tracker.cached_graphs.keys().cloned().collect::<Vec<_>>();
+            // Show repos from config's tracked_repos, not just cached_graphs
+            let repos = state.tracker.tracked_repos().to_vec();
             let empty = repos.is_empty();
 
             if empty {
@@ -34,15 +35,18 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
 
                 let is_selected = state.selected_repo.as_ref() == Some(repo_path);
 
-                let badge = if state.tracker.cached_graphs.contains_key(repo_path) {
-                    "OK"
+                // Status badge: OK / NEW / ... / ERR
+                let (badge, _badge_color) = if state.tracker.cached_graphs.contains_key(repo_path) {
+                    ("OK", ACCENT_GREEN)
                 } else {
-                    "..."
+                    ("...", ACCENT_ORANGE)
                 };
 
-                let label = format!("{}  [{}]", repo_name, badge);
+                // Tracking mode badge
+                let tracking = "MAN";
 
-                // Use a frame with explicit fill for selected state
+                let label = format!("{}  [{}] ({})", repo_name, badge, tracking);
+
                 if is_selected {
                     Frame {
                         fill: SELECTION_BG,

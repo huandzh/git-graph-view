@@ -17,6 +17,8 @@ pub struct GraphApp {
     pub pan_offset: Vec2,
     pub scale: f32,
     pub auto_refresh: bool,
+    pub last_refresh_time: std::time::Instant,
+    pub refresh_interval_secs: u64,
 }
 
 impl GraphApp {
@@ -28,6 +30,8 @@ impl GraphApp {
             pan_offset: Vec2::ZERO,
             scale: 1.0,
             auto_refresh: true,
+            last_refresh_time: std::time::Instant::now(),
+            refresh_interval_secs: config.auto_refresh_interval.unwrap_or(30),
         }
     }
 }

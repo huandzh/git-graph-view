@@ -77,7 +77,18 @@ impl eframe::App for GraphApp {
             }
         });
 
+        // Auto-refresh: interval-based + hook signals
         if self.auto_refresh {
+            // Interval-based refresh
+            let elapsed = self.last_refresh_time.elapsed();
+            if elapsed.as_secs() >= self.refresh_interval_secs {
+                if let Some(repo) = &self.selected_repo.clone() {
+                    let _ = self.tracker.refresh_repo(repo);
+                }
+                self.last_refresh_time = std::time::Instant::now();
+            }
+
+            // Hook signal polling
             let signals = self.tracker.check_hook_signals();
             for path in signals {
                 let _ = self.tracker.refresh_repo(&path);

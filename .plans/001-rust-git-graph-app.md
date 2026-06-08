@@ -45,8 +45,8 @@ References:
 | Language     | Rust (edition 2024)                                                    |
 | GUI          | **egui** (immediate-mode, native + wasm, fast compile)                 |
 | Windowing    | **eframe** (egui native framework)                                     |
-| Async        | **tokio** (for background git polling, fs watching)                    |
-| Git parsing  | **gix** (gitoxide) — pure Rust git *library* for reading git data; NOT a git CLI replacement (see [gix tech report](refs/02-gix-tech-report.md#-is-gix-a-substitute-for-git-cli)) |
+| Async        | **egui frame loop** (no async runtime needed — GUI uses frame-based update; CLI runs sync commands)                    |
+| Git parsing  | **`git` CLI** (shell out to `git log --graph`; see [gix tech report](refs/02-gix-tech-report.md#-is-gix-a-substitute-for-git-cli)) |
 | CLI          | **clap** v4 (derive-style, agent-friendly help)                        |
 | Config       | **serde** + **toml** or **ron** for saved repos & settings             |
 | Hooks        | Shell scripts injected via `git hook` mechanism (or `gix` API)         |

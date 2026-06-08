@@ -1,6 +1,6 @@
 use egui::{Ui, Pos2, Color32, Stroke, Vec2};
 use crate::graph::{GraphData, EdgeStyle};
-use crate::gui::{node_pos, branch_color, NODE_RADIUS, COLUMN_GAP, ROW_GAP, HEAD_COLOR, DIM_TEXT, GRID_LINE};
+use crate::gui::{node_pos, branch_color, NODE_RADIUS, COLUMN_GAP, ROW_GAP, HEAD_COLOR, DIM_TEXT, GRID_LINE, ACCENT};
 
 pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pan: &mut Vec2, scale: &mut f32) {
     let (response, painter) = ui.allocate_painter(
@@ -40,12 +40,11 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
     }
 
     // Draw subtle grid
-    let grid_color = GRID_LINE;
     for i in 0..graph.column_count() {
         let x = 50.0 + i as f32 * COLUMN_GAP;
         let p1 = to_screen(egui::pos2(x, 0.0));
         let p2 = to_screen(egui::pos2(x, graph.nodes.len() as f32 * ROW_GAP));
-        painter.line_segment([p1, p2], Stroke::new(1.0, grid_color));
+        painter.line_segment([p1, p2], Stroke::new(1.0, GRID_LINE));
     }
 
     // Draw edges
@@ -68,11 +67,29 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
         painter.line_segment([p1, p2], Stroke::new(2.0, color));
     }
 
+    // Determine which branch each commit belongs to
+    let mut commit_branch: Vec<Option<String>> = vec![None; graph.nodes.len()];
+    let mut current_branch: Option<String> = None;
+    for (idx, node) in graph.nodes.iter().enumerate() {
+        // If this commit has a branch ref, update current branch
+        if let Some(br) = node.refs.iter().find(|r| matches!(r.kind, crate::graph::RefKind::Branch)) {
+            current_branch = Some(br.name.clone());
+        }
+        commit_branch[idx] = current_branch.clone();
+    }
+
     for (idx, node) in graph.nodes.iter().enumerate() {
         let pos = node_pos(node, idx);
         let screen_pos = to_screen(pos);
 
-        let node_color = if let Some(head) = &graph.head {
+        // Color by branch name, fallback to HEAD or default
+        let node_color = if let Some(ref br) = commit_branch[idx] {
+            if graph.head.as_ref().map_or(false, |h| h.name == *br) {
+                HEAD_COLOR
+            } else {
+                branch_color(br)
+            }
+        } else if let Some(head) = &graph.head {
             if node.refs.iter().any(|r| r.name == head.name) {
                 HEAD_COLOR
             } else {
@@ -82,12 +99,32 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
             branch_color(&node.hash[..7.min(node.hash.len())])
         };
 
+        // Dim merged branches
+        let is_head_branch = graph.head.as_ref().map_or(false, |h| {
+            commit_branch[idx].as_ref().map_or(false, |b| *b == h.name)
+        });
+        let final_color = if is_head_branch {
+            node_color
+        } else {
+            // Slightly dim non-HEAD branch commits
+            Color32::from_rgb(
+                (node_color.r() as f32 * 0.7) as u8,
+                (node_color.g() as f32 * 0.7) as u8,
+                (node_color.b() as f32 * 0.7) as u8,
+            )
+        };
+
         let is_selected = selected_idx.as_ref() == Some(&idx);
         if is_selected {
-            painter.circle_stroke(screen_pos, NODE_RADIUS + 4.0, Stroke::new(2.0, Color32::WHITE));
+            painter.circle_stroke(screen_pos, NODE_RADIUS + 4.0, Stroke::new(2.0, ACCENT));
         }
 
-        painter.circle_filled(screen_pos, NODE_RADIUS, node_color);
+        painter.circle_filled(screen_pos, NODE_RADIUS, final_color);
+
+        // Enhanced HEAD indicator: larger gold ring + label
+        if graph.head.as_ref().map_or(false, |h| node.refs.iter().any(|r| r.name == h.name)) {
+            painter.circle_stroke(screen_pos, NODE_RADIUS + 6.0, Stroke::new(2.0, HEAD_COLOR));
+        }
 
         let mut label_y = screen_pos.y - NODE_RADIUS - 14.0;
         for r in &node.refs {
