@@ -30,9 +30,13 @@ pub struct Ref {
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub enum EdgeStyle {
-    Direct,    // parent-child in same column
-    Merge,     // merge from another branch
-    Branch,    // branch point
+    Direct,
+    Merge,
+    Branch,
+}
+
+impl Default for EdgeStyle {
+    fn default() -> Self { EdgeStyle::Direct }
 }
 
 #[derive(Debug, Clone)]
@@ -42,7 +46,7 @@ pub struct Edge {
     pub style: EdgeStyle,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct GraphData {
     pub nodes: Vec<CommitNode>,
     pub edges: Vec<Edge>,

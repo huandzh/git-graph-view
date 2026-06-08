@@ -5,7 +5,7 @@ edition = "2024"
 
 [features]
 default = ["gui"]
-gui = ["dep:eframe", "dep:egui", "dep:egui-wgpu"]
+gui = ["dep:eframe", "dep:egui", "dep:egui-wgpu", "dep:rfd"]
 
 [dependencies]
 clap = { version = "4", features = ["derive", "env"] }
@@ -19,6 +19,7 @@ color-eyre = "0.6"
 eframe = { version = "0.31", optional = true }
 egui = { version = "0.31", optional = true }
 egui-wgpu = { version = "0.31", optional = true }
+rfd = { version = "0.15", optional = true }
 
 [dev-dependencies]
 rstest = "0.24"

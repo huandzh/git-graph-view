@@ -9,6 +9,8 @@ use egui::{Color32, Vec2};
 use crate::graph::CommitNode;
 use crate::tracker::RepoTracker;
 
+pub use style::*;
+
 pub struct GraphApp {
     pub tracker: RepoTracker,
     pub selected_repo: Option<PathBuf>,
@@ -61,12 +63,7 @@ const BRANCH_COLORS: &[Color32] = &[
     Color32::from_rgb(0xb0, 0xa0, 0xd0),  // lavender
 ];
 
-const HEAD_COLOR: Color32 = Color32::from_rgb(0xff, 0xd7, 0x00); // gold
-const MERGED_DIM: Color32 = Color32::from_rgb(0x60, 0x60, 0x60);
-const BG_COLOR: Color32 = Color32::from_rgb(0x1e, 0x1e, 0x2e);
-const PANEL_BG: Color32 = Color32::from_rgb(0x28, 0x28, 0x3a);
-const TEXT_COLOR: Color32 = Color32::from_rgb(0xcd, 0xd6, 0xf4);
-const DIM_TEXT: Color32 = Color32::from_rgb(0x70, 0x70, 0x90);
+/// Get a deterministic color for a branch name
 
 /// Get a deterministic color for a branch name
 pub fn branch_color(name: &str) -> Color32 {

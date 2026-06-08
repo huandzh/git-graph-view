@@ -1,6 +1,6 @@
 use egui::{Ui, Pos2, Color32, Stroke, Vec2};
 use crate::graph::{GraphData, EdgeStyle};
-use crate::gui::{node_pos, branch_color, NODE_RADIUS, HEAD_COLOR, TEXT_COLOR};
+use crate::gui::{node_pos, branch_color, NODE_RADIUS, COLUMN_GAP, ROW_GAP, HEAD_COLOR, DIM_TEXT, GRID_LINE};
 
 pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pan: &mut Vec2, scale: &mut f32) {
     let (response, painter) = ui.allocate_painter(
@@ -33,12 +33,22 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
             response.rect.center(),
             egui::Align2::CENTER_CENTER,
             "No commits found",
-            egui::FontId::proportional(16.0),
-            TEXT_COLOR,
+            egui::FontId::proportional(18.0),
+            DIM_TEXT,
         );
         return;
     }
 
+    // Draw subtle grid
+    let grid_color = GRID_LINE;
+    for i in 0..graph.column_count() {
+        let x = 50.0 + i as f32 * COLUMN_GAP;
+        let p1 = to_screen(egui::pos2(x, 0.0));
+        let p2 = to_screen(egui::pos2(x, graph.nodes.len() as f32 * ROW_GAP));
+        painter.line_segment([p1, p2], Stroke::new(1.0, grid_color));
+    }
+
+    // Draw edges
     for edge in &graph.edges {
         if edge.from >= graph.nodes.len() || edge.to >= graph.nodes.len() {
             continue;
