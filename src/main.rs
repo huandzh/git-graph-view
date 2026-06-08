@@ -2,11 +2,15 @@ mod cli;
 mod config;
 mod graph;
 mod hooks;
+mod tracker;
+
+#[cfg(feature = "gui")]
+mod gui;
 
 use clap::Parser;
 use cli::{Cli, Commands, RepoCommands, BranchCommands, ReportCommands, HookCommands, ConfigCommands};
 
-fn main() {
+fn main() -> Result<(), String> {
     let cli = Cli::parse();
     let mut cfg = config::Config::load();
 
@@ -29,12 +33,37 @@ fn main() {
             Ok(())
         }
         Some(Commands::Gui(_args)) => {
-            println!("GUI mode — not yet implemented");
-            Ok(())
+            #[cfg(feature = "gui")]
+            {
+                match crate::gui::app::run_gui(cfg) {
+                    Ok(()) => Ok(()),
+                    Err(e) => Err(format!("GUI error: {e}")),
+                }
+            }
+            #[cfg(not(feature = "gui"))]
+            {
+                let _ = cfg;
+                println!("GUI mode requires the 'gui' feature. Build with --features gui");
+                Ok(())
+            }
         }
         Some(Commands::Daemon(_)) => {
-            println!("Daemon mode — not yet implemented");
-            Ok(())
+            let repo_path = resolve_repo_path()?;
+            let graph = graph::engine::run_git_log(&repo_path)?;
+            println!("Repository: {}", repo_path.display());
+            println!("Commits in graph: {}", graph.nodes.len());
+            if let Some(head) = &graph.head {
+                println!("HEAD: {}", head.name);
+            }
+            println!("Daemon mode — press Ctrl+C to stop. (Full daemon loop not yet implemented)");
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                println!("[daemon] checking for updates...");
+                match graph::engine::run_git_log(&repo_path) {
+                    Ok(_) => {},
+                    Err(e) => eprintln!("[daemon] error: {e}"),
+                }
+            }
         }
         Some(Commands::Repo(cmd)) => handle_repo(cmd, &mut cfg),
         Some(Commands::Branch(cmd)) => handle_branch(cmd),
@@ -43,10 +72,7 @@ fn main() {
         Some(Commands::Config(cmd)) => handle_config(cmd),
     };
 
-    if let Err(e) = result {
-        eprintln!("Error: {e}");
-        std::process::exit(1);
-    }
+    result
 }
 
 fn handle_repo(cmd: &RepoCommands, cfg: &mut config::Config) -> Result<(), String> {
