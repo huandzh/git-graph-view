@@ -10,7 +10,6 @@ use crate::graph::CommitNode;
 use crate::tracker::RepoTracker;
 
 pub use style::*;
-
 pub struct GraphApp {
     pub tracker: RepoTracker,
     pub selected_repo: Option<PathBuf>,
@@ -62,8 +61,6 @@ const BRANCH_COLORS: &[Color32] = &[
     Color32::from_rgb(0xf0, 0xa0, 0x8a),  // salmon
     Color32::from_rgb(0xb0, 0xa0, 0xd0),  // lavender
 ];
-
-/// Get a deterministic color for a branch name
 
 /// Get a deterministic color for a branch name
 pub fn branch_color(name: &str) -> Color32 {

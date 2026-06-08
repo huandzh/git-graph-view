@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::gui::GraphApp;
-use crate::gui::{style, repo_panel, graph_widget, detail_panel};
+use crate::gui::{style, repo_panel, graph_widget, detail_panel, TEXT_COLOR, SURFACE};
 
 impl eframe::App for GraphApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -16,11 +16,14 @@ impl eframe::App for GraphApp {
                     let name = repo.file_name()
                         .map(|n| n.to_string_lossy())
                         .unwrap_or_default();
-                    ui.label(format!(" — {name}"));
+                    ui.label(format!(" \u{2014} {name}"));
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("⟳ Refresh").clicked() {
+                    let refresh_btn = egui::Button::new(
+                        egui::RichText::new("\u{27F3} Refresh").color(TEXT_COLOR)
+                    ).fill(SURFACE);
+                    if ui.add(refresh_btn).clicked() {
                         if let Some(repo) = &self.selected_repo.clone() {
                             let _ = self.tracker.refresh_repo(repo);
                         }
@@ -29,15 +32,15 @@ impl eframe::App for GraphApp {
             });
         });
 
-        // Left sidebar — repo list
+        // Left sidebar
         egui::SidePanel::left("repos")
             .resizable(true)
-            .default_width(200.0)
+            .default_width(220.0)
             .show(ctx, |ui| {
                 repo_panel::draw(ui, self);
             });
 
-        // Bottom panel — commit details
+        // Bottom panel
         egui::TopBottomPanel::bottom("details")
             .resizable(true)
             .default_height(130.0)
@@ -46,7 +49,7 @@ impl eframe::App for GraphApp {
                 detail_panel::draw(ui, self);
             });
 
-        // Center — graph canvas
+        // Center graph
         egui::CentralPanel::default().show(ctx, |ui| {
             if let Some(repo) = &self.selected_repo.clone() {
                 match self.tracker.get_graph(repo) {
@@ -61,7 +64,7 @@ impl eframe::App for GraphApp {
                     }
                     Err(e) => {
                         ui.colored_label(
-                            egui::Color32::from_rgb(0xe0, 0x6c, 0x75),
+                            egui::Color32::from_rgb(0xef, 0x44, 0x44),
                             format!("Error: {e}"),
                         );
                     }
@@ -74,7 +77,6 @@ impl eframe::App for GraphApp {
             }
         });
 
-        // Auto-refresh
         if self.auto_refresh {
             let signals = self.tracker.check_hook_signals();
             for path in signals {
@@ -82,7 +84,6 @@ impl eframe::App for GraphApp {
             }
         }
 
-        // Request continuous repaint for animations and responsiveness
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
     }
 }
