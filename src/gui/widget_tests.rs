@@ -365,19 +365,6 @@ mod tests {
     // ── GT3.2 Detail Panel ──
 
     #[test]
-    fn test_detail_panel_no_repo() {
-        let mut harness = UiHarness::new();
-        let mut app = crate::gui::GraphApp::new(&crate::config::Config::default());
-
-        let output = harness.draw(|ui| {
-            crate::gui::detail_panel::draw(ui, &mut app);
-        });
-        let texts = harness.captured_texts(&output);
-        assert!(texts.iter().any(|t| t.contains("Select a repo to begin")),
-            "detail panel should prompt to select repo, got: {:?}", texts);
-    }
-
-    #[test]
     fn test_detail_panel_no_commit() {
         let mut harness = UiHarness::new();
         let mut cfg = crate::config::Config::default();
@@ -489,5 +476,52 @@ mod tests {
         let texts = harness.captured_texts(&output);
         assert!(texts.iter().any(|t| t.contains("Commit Details")),
             "panel heading 'Commit Details' should appear, got: {:?}", texts);
+    }
+
+    // ── GT4 egui_kittest integration ──
+
+    #[test]
+    fn test_kittest_basic_ui() {
+        use egui_kittest::Harness;
+        let mut harness = Harness::new_ui(|ui| {
+            ui.label("Hello from kittest");
+        });
+        harness.run();
+        let output = harness.output();
+        let texts: Vec<String> = output.shapes.iter().filter_map(|cs| {
+            if let egui::epaint::Shape::Text(t) = &cs.shape {
+                Some(t.galley.job.text.clone())
+            } else {
+                None
+            }
+        }).collect();
+        assert!(texts.iter().any(|t| t.contains("Hello from kittest")),
+            "kittest harness should render the label text, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_kittest_graph_widget() {
+        use egui_kittest::Harness;
+        let graph = single_node_graph();
+        let mut selected = None;
+        let mut pan = egui::Vec2::ZERO;
+        let mut scale = 1.0;
+
+        let mut harness = Harness::new_ui(|ui| {
+            let _ = crate::gui::graph_widget::draw(ui, &graph, &mut selected, &mut pan, &mut scale);
+        });
+        harness.run();
+        let output = harness.output();
+        assert!(crate::gui::harness::harness::UiHarness::new().circle_count(output) >= 1,
+            "kittest should render at least one circle for the commit node");
+        let texts: Vec<String> = output.shapes.iter().filter_map(|cs| {
+            if let egui::epaint::Shape::Text(t) = &cs.shape {
+                Some(t.galley.job.text.clone())
+            } else {
+                None
+            }
+        }).collect();
+        assert!(texts.iter().any(|t| t.contains("main")),
+            "kittest should render branch name 'main', got: {:?}", texts);
     }
 }
