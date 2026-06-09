@@ -10,6 +10,7 @@ pub(crate) fn config_queue_dir() -> PathBuf {
         })
 }
 
+#[allow(dead_code)]
 pub(crate) fn queue_path() -> PathBuf {
     config_queue_dir().join("refresh.queue")
 }

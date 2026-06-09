@@ -19,6 +19,7 @@ pub const DIM_TEXT: Color32 = Color32::from_rgb(0x8b, 0x94, 0xa6);       // seco
 // ─── Accent colors ───
 pub const ACCENT: Color32 = Color32::from_rgb(0x58, 0xa6, 0xff);         // blue (primary action)
 pub const ACCENT_GREEN: Color32 = Color32::from_rgb(0x3f, 0xb9, 0x50);   // green (success, merged)
+#[allow(dead_code)]
 pub const ACCENT_RED: Color32 = Color32::from_rgb(0xef, 0x44, 0x44);     // red (error, unmerged)
 pub const ACCENT_ORANGE: Color32 = Color32::from_rgb(0xd2, 0x99, 0x22);  // orange (warning, ahead)
 

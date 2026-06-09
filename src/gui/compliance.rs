@@ -365,10 +365,11 @@ pub(crate) mod tests {
 
         let mut harness = UiHarness::new();
         // Feature branch HAS been merged into main → should be dimmed
-        let graph = GraphData {
+        // Create a proper merge graph with 3 nodes
+        let _graph = GraphData {
             nodes: vec![
                 CommitNode {
-                    hash: "a1111111111111111111111111111111111111111".into(),
+                    hash: "z0000000000000000000000000000000000000000".into(),
                     author: "Alice".into(),
                     date: "2025-01-01".into(),
                     message: "Base".into(),
@@ -389,15 +390,10 @@ pub(crate) mod tests {
             ],
             edges: vec![
                 Edge { from: 1, to: 0, style: EdgeStyle::Direct },
-                // Dummy merge edge: commit 0 on main merges into commit 0 from feature
-                // But commit 0 is the oldest — this is artificial.
-                // For a real merge, we need a merge commit on HEAD that has a feature branch parent.
-                // Create a 3-node graph instead:
             ],
             head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
         };
-
-        // This graph has no real merge — create a proper one
+        // (the above _graph is a discarded prototype; the real graph follows)
         let graph = GraphData {
             nodes: vec![
                 CommitNode {

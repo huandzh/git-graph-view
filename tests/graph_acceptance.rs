@@ -4,7 +4,7 @@
 /// into structured GraphData. Test inputs are real `git log --graph`
 /// output samples stored as raw strings.
 
-use rstest::rstest;
+// use rstest::rstest;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -21,7 +21,7 @@ struct TestRepo {
 impl TestRepo {
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("create temp dir");
-        let mut me = Self { dir };
+        let me = Self { dir };
         me.git(&["init", "--initial-branch=main"]);
         me.git(&["config", "user.email", "test@test.com"]);
         me.git(&["config", "user.name", "Test User"]);

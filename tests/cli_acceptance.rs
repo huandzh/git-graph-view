@@ -208,6 +208,6 @@ fn report_graph_compress_flag() {
 fn branch_diff_accepts_flag() {
     let cli = TestCLI::new();
     let repo = cli.init_git_repo("diff-test");
-    let (stdout, _, ok) = cli.run_in(&["branch", "diff", "main"], &repo);
+    let (_stdout, _, ok) = cli.run_in(&["branch", "diff", "main"], &repo);
     assert!(ok, "branch diff should succeed");
 }
