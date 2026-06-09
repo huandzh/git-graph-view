@@ -1,6 +1,12 @@
 # Plan: Rust-based Git Branch Graph GUI App
 
-## Status: Complete (Phases 1–7)
+## Status: Sync Plan (Phases 1–7 ✅, Phase 8+ in progress)
+
+This plan is the **sync hub** for the git-graph-view feature. It stays active and updated until the feature is declared stable. As the central reference, it:
+- Links to all refs (tech reports, design docs) that inform architecture decisions
+- Links to iteration plans (`iter/`) for active implementation work
+- Gets updated when bugs are fixed, Phase 8+ items progress, or decisions are revisited
+- Will be archived once the feature is declared stable (Phase 8+ complete)
 
 ---
 
@@ -163,18 +169,24 @@ git-graph-view/
 │       ├── install.sh       # Auto-install script
 │       └── use-cases/       # Example agent prompts
 └── .plans/
-    ├── 001-rust-git-graph-app.md
-    └── refs/
-        ├── 01-egui-tech-report.md
-        ├── 02-gix-tech-report.md
-        ├── 03-clap-tech-report.md
-        ├── 04-config-location-report.md
-        ├── 05-dev-methodology-report.md
-        ├── 06-test-framework-report.md
-        ├── 07-ipc-mechanism-report.md
-        ├── 08-design-standards.md
-        ├── 09-egui-gui-testing-report.md
-        └── 010-egui-gui-test-suite.md
+    ├── 001-rust-git-graph-app.md      # Sync hub — stays current until feature stable
+    ├── archive/                        # Superseded/archived old plans
+    ├── refs/                           # Tech reports & design docs
+    │   ├── 01-egui-tech-report.md
+    │   ├── 02-gix-tech-report.md
+    │   ├── 03-clap-tech-report.md
+    │   ├── 04-config-location-report.md
+    │   ├── 05-dev-methodology-report.md
+    │   ├── 06-test-framework-report.md
+    │   ├── 07-ipc-mechanism-report.md
+    │   ├── 08-design-standards.md
+    │   ├── 09-egui-gui-testing-report.md
+    │   └── 10-gui-design-compliance.md
+    └── iter/                           # Active iteration plans
+        ├── egui-gui-test-suite/
+        │   └── plan.md
+        └── user-issues-roundup/
+            └── plan.md
 ```
 
 ---
@@ -398,7 +410,7 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 - [ ] WASM build for browser usage
 - [x] Test suite with mock git repos (20 ATDD tests+ 7 unit tests existing)
 - [x] CI with GitHub Actions
-- [x] GUI widget-level tests (see [gui-test-suite plan](010-egui-gui-test-suite.md))
+- [x] GUI widget-level tests (see [gui-test-suite plan](iter/egui-gui-test-suite/plan.md))
 
 ---
 
@@ -657,5 +669,5 @@ See [egui GUI testing report](refs/09-egui-gui-testing-report.md) for GUI-specif
 6. ~~Phase 5: Auto-refresh & polish~~ ✅
 7. ~~Phase 6: CLI expansions & daemon~~ ✅
 8. ~~Phase 7: opencode/Claude Code skill~~ ✅
-9. **GUI Test Suite**: Implement per [gui-test-suite plan](010-egui-gui-test-suite.md) — Phase GT1 (state tests) highest priority
+9. **GUI Test Suite**: Implement per [gui-test-suite plan](iter/egui-gui-test-suite/plan.md) — Phase GT1 (state tests) highest priority
 10. **Phase 8+**: CI with GitHub Actions, diff view, WASM build

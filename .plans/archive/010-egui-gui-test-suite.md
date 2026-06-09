@@ -717,4 +717,4 @@ tests/gui_compliance_test.rs     (Phases D2-D3)
 - [Design standards](../refs/08-design-standards.md) — color system, spacing, typography, graph canvas params
 - [Wireframe design](../refs/../001-rust-git-graph-app.md#6-gui-wireframes-text) — ASCII mockup with panel layout
 - [CLAUDE.md](../../CLAUDE.md) — project conventions for dead_code, cargo check
-- [Design-implementation deviation audit](../../.plans/010-egui-gui-test-suite.md#68-appendix-current-derivation-audit) — 28 known derivations as baseline
+- [Design-implementation deviation audit](../refs/10-gui-design-compliance.md#appendix-current-derivation-audit) — 28 known derivations as baseline

@@ -63,7 +63,7 @@ All 7 implementation phases complete. **27 tests pass** (7 unit + 10 CLI ATDD + 
 
 ## ATDD Deviation Analysis
 
-See `.plans/atdd-deviation-analysis.md` for the full deviation tracking table.
+See [deviation-analysis.md](deviation-analysis.md) for the full deviation tracking table.
 
 ### CLI Deviations: 8 found, 6 fixed, 2 acknowledged
 
@@ -157,8 +157,8 @@ See `.plans/atdd-deviation-analysis.md` for the full deviation tracking table.
 | Tests locked during implementation | ✅ | Tests not modified after RED confirmation (except bugfixes) |
 | GREEN phase verified | ✅ | All 27 tests pass |
 | ATDD + TDD fusion | ✅ | Acceptance tests (`#[test]` in tests/) + unit tests (`#[cfg(test)]` in src/) |
-| Deviation tracking | ✅ | `.plans/atdd-deviation-analysis.md` tracks all 17 deviations with status |
-| User feedback → ATDD loop | ✅ | User issues documented in `.plans/atdd-user-response-list.md` with commit refs |
+| Deviation tracking | ✅ | [deviation-analysis.md](deviation-analysis.md) tracks all 17 deviations with status |
+| User feedback → ATDD loop | ✅ | User issues documented in [user-response-list.md](../user-issues-roundup/user-response-list.md) with commit refs |
 
 ---
 
