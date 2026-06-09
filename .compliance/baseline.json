@@ -1,0 +1,150 @@
+[
+  {
+    "category": "COLORS",
+    "name": "BG_COLOR",
+    "status": "Pass",
+    "detail": "#0d111a matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "PANEL_BG",
+    "status": "Pass",
+    "detail": "#151b28 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "SURFACE",
+    "status": "Pass",
+    "detail": "#1e2536 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "HOVER_BG",
+    "status": "Pass",
+    "detail": "#2a334a matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "ACTIVE_BG",
+    "status": "Pass",
+    "detail": "#35405a matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "TEXT_COLOR",
+    "status": "Pass",
+    "detail": "#e1e8f0 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "DIM_TEXT",
+    "status": "Pass",
+    "detail": "#8b94a6 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "ACCENT",
+    "status": "Pass",
+    "detail": "#58a6ff matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "ACCENT_GREEN",
+    "status": "Pass",
+    "detail": "#3fb950 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "ACCENT_ORANGE",
+    "status": "Pass",
+    "detail": "#d29922 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "HEAD_COLOR",
+    "status": "Pass",
+    "detail": "#ffd700 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "GRID_LINE",
+    "status": "Pass",
+    "detail": "#1c2333 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "SELECTION_BG",
+    "status": "Pass",
+    "detail": "#1d3a5c matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "SELECTION_STROKE",
+    "status": "Pass",
+    "detail": "#58a6ff matches design"
+  },
+  {
+    "category": "LAYOUT",
+    "name": "NODE_RADIUS",
+    "status": "Pass",
+    "detail": "6 matches design"
+  },
+  {
+    "category": "LAYOUT",
+    "name": "COLUMN_GAP",
+    "status": "Pass",
+    "detail": "60 matches design"
+  },
+  {
+    "category": "LAYOUT",
+    "name": "ROW_GAP",
+    "status": "Pass",
+    "detail": "40 matches design"
+  },
+  {
+    "category": "LAYOUT",
+    "name": "BRANCH_COLORS.len",
+    "status": "Pass",
+    "detail": "12 matches design"
+  },
+  {
+    "category": "COLORS",
+    "name": "EDGE_DIRECT (DEV-8)",
+    "status": {
+      "Warn": "DEV-8"
+    },
+    "detail": "#8080a0 ≠ design #4a556e"
+  },
+  {
+    "category": "COLORS",
+    "name": "EDGE_MERGE (DEV-8)",
+    "status": {
+      "Warn": "DEV-8"
+    },
+    "detail": "#c08040 ≠ design #d29922"
+  },
+  {
+    "category": "COLORS",
+    "name": "ACCENT_RED (DEV-23)",
+    "status": {
+      "Warn": "DEV-23"
+    },
+    "detail": "commented out, design requires #ef4444"
+  },
+  {
+    "category": "BEHAVIOR",
+    "name": "Mermaid merge (DEV-17)",
+    "status": {
+      "Warn": "DEV-17"
+    },
+    "detail": "no 'merge' statement emitted for merge commits"
+  },
+  {
+    "category": "BEHAVIOR",
+    "name": "Hook signal path (DEV-26)",
+    "status": {
+      "Warn": "DEV-26"
+    },
+    "detail": "writer C:\\Users\\huandzh\\.git-graph\\refresh.queue ≠ reader C:\\Users\\huandzh\\AppData\\Roaming\\git-graph\\refresh.queue"
+  }
+]

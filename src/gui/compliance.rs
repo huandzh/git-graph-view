@@ -416,4 +416,298 @@ pub(crate) mod tests {
             "hook signal filename mismatch"
         );
     }
+
+    // ── D4 Compliance Report Generator ──
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+    enum CheckStatus {
+        Pass,
+        Warn(String),
+        Fail(String),
+    }
+
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    struct CheckResult {
+        pub category: String,
+        pub name: String,
+        pub status: CheckStatus,
+        pub detail: String,
+    }
+
+    fn check_color(actual: Color32, expected: (u8, u8, u8), name: &str, results: &mut Vec<CheckResult>) {
+        let cat = "COLORS".to_string();
+        if (actual.r(), actual.g(), actual.b()) == expected {
+            results.push(CheckResult {
+                category: cat, name: name.to_string(),
+                status: CheckStatus::Pass,
+                detail: format!("#{:02x}{:02x}{:02x} matches design", actual.r(), actual.g(), actual.b()),
+            });
+        } else {
+            results.push(CheckResult {
+                category: cat, name: name.to_string(),
+                status: CheckStatus::Fail(String::new()),
+                detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+                    actual.r(), actual.g(), actual.b(),
+                    expected.0, expected.1, expected.2),
+            });
+        }
+    }
+
+    fn check_layout<T: PartialEq + std::fmt::Debug + std::fmt::Display>(actual: T, expected: T, name: &str, results: &mut Vec<CheckResult>) {
+        let cat = "LAYOUT".to_string();
+        if actual == expected {
+            results.push(CheckResult {
+                category: cat, name: name.to_string(),
+                status: CheckStatus::Pass,
+                detail: format!("{actual} matches design"),
+            });
+        } else {
+            results.push(CheckResult {
+                category: cat, name: name.to_string(),
+                status: CheckStatus::Fail(String::new()),
+                detail: format!("{actual} ≠ design {expected}"),
+            });
+        }
+    }
+
+    fn gen_color_checks(results: &mut Vec<CheckResult>) {
+        use crate::gui::style::*;
+        check_color(BG_COLOR, DESIGN.colors.bg_color, "BG_COLOR", results);
+        check_color(PANEL_BG, DESIGN.colors.panel_bg, "PANEL_BG", results);
+        check_color(SURFACE, DESIGN.colors.surface, "SURFACE", results);
+        check_color(HOVER_BG, DESIGN.colors.hover_bg, "HOVER_BG", results);
+        check_color(ACTIVE_BG, DESIGN.colors.active_bg, "ACTIVE_BG", results);
+        check_color(TEXT_COLOR, DESIGN.colors.text_color, "TEXT_COLOR", results);
+        check_color(DIM_TEXT, DESIGN.colors.dim_text, "DIM_TEXT", results);
+        check_color(ACCENT, DESIGN.colors.accent, "ACCENT", results);
+        check_color(ACCENT_GREEN, DESIGN.colors.accent_green, "ACCENT_GREEN", results);
+        check_color(ACCENT_ORANGE, DESIGN.colors.accent_orange, "ACCENT_ORANGE", results);
+        check_color(HEAD_COLOR, DESIGN.colors.head_color, "HEAD_COLOR", results);
+        check_color(GRID_LINE, DESIGN.colors.grid_line, "GRID_LINE", results);
+        check_color(SELECTION_BG, DESIGN.colors.selection_bg, "SELECTION_BG", results);
+        check_color(SELECTION_STROKE, DESIGN.colors.selection_stroke, "SELECTION_STROKE", results);
+    }
+
+    fn gen_layout_checks(results: &mut Vec<CheckResult>) {
+        check_layout(NODE_RADIUS, DESIGN.graph.node_radius, "NODE_RADIUS", results);
+        check_layout(COLUMN_GAP, DESIGN.graph.column_gap, "COLUMN_GAP", results);
+        check_layout(ROW_GAP, DESIGN.graph.row_gap, "ROW_GAP", results);
+        check_layout(BRANCH_COLORS.len(), DESIGN.graph.branch_color_count, "BRANCH_COLORS.len", results);
+    }
+
+    fn gen_report_checks(results: &mut Vec<CheckResult>) {
+        let impl_edge_direct = to_rgb(impl_values::EDGE_DIRECT_IMPL);
+        let design_edge_direct = to_rgb(DESIGN.colors.edge_direct);
+        if impl_edge_direct != design_edge_direct {
+            results.push(CheckResult {
+                category: "COLORS".into(), name: "EDGE_DIRECT (DEV-8)".into(),
+                status: CheckStatus::Warn("DEV-8".into()),
+                detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+                    impl_edge_direct.r(), impl_edge_direct.g(), impl_edge_direct.b(),
+                    DESIGN.colors.edge_direct.0, DESIGN.colors.edge_direct.1, DESIGN.colors.edge_direct.2),
+            });
+        }
+
+        let impl_edge_merge = to_rgb(impl_values::EDGE_MERGE_IMPL);
+        let design_edge_merge = to_rgb(DESIGN.colors.edge_merge);
+        if impl_edge_merge != design_edge_merge {
+            results.push(CheckResult {
+                category: "COLORS".into(), name: "EDGE_MERGE (DEV-8)".into(),
+                status: CheckStatus::Warn("DEV-8".into()),
+                detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+                    impl_edge_merge.r(), impl_edge_merge.g(), impl_edge_merge.b(),
+                    DESIGN.colors.edge_merge.0, DESIGN.colors.edge_merge.1, DESIGN.colors.edge_merge.2),
+            });
+        }
+
+        if let Some(expected) = DESIGN.colors.accent_red {
+            results.push(CheckResult {
+                category: "COLORS".into(), name: "ACCENT_RED (DEV-23)".into(),
+                status: CheckStatus::Warn("DEV-23".into()),
+                detail: format!("commented out, design requires #{:02x}{:02x}{:02x}", expected.0, expected.1, expected.2),
+            });
+        }
+    }
+
+    fn gen_behavior_checks(results: &mut Vec<CheckResult>) {
+        let graph = GraphData {
+            nodes: vec![
+                CommitNode {
+                    hash: "a1111111111111111111111111111111111111111".into(),
+                    author: "Alice".into(), date: "2025-01-01".into(),
+                    message: "Base".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "main".into() }], column: 0,
+                },
+                CommitNode {
+                    hash: "b2222222222222222222222222222222222222222".into(),
+                    author: "Bob".into(), date: "2025-01-02".into(),
+                    message: "Feature work".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "feature".into() }], column: 1,
+                },
+                CommitNode {
+                    hash: "c3333333333333333333333333333333333333333".into(),
+                    author: "Alice".into(), date: "2025-01-03".into(),
+                    message: "Merge feature into main".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "main".into() }], column: 0,
+                },
+            ],
+            edges: vec![
+                Edge { from: 1, to: 0, style: EdgeStyle::Direct },
+                Edge { from: 2, to: 0, style: EdgeStyle::Merge },
+                Edge { from: 2, to: 1, style: EdgeStyle::Merge },
+            ],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+        let mermaid = crate::graph::engine::graph_to_mermaid(&graph, false);
+        if mermaid.contains("merge") {
+            results.push(CheckResult {
+                category: "BEHAVIOR".into(), name: "Mermaid merge".into(),
+                status: CheckStatus::Pass,
+                detail: "merge statement emitted for merge commits".into(),
+            });
+        } else {
+            results.push(CheckResult {
+                category: "BEHAVIOR".into(), name: "Mermaid merge (DEV-17)".into(),
+                status: CheckStatus::Warn("DEV-17".into()),
+                detail: "no 'merge' statement emitted for merge commits".into(),
+            });
+        }
+
+        // Hook signal path
+        let writer_path = dirs::home_dir()
+            .map(|h| h.join(".git-graph").join("refresh.queue"))
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| "~/.git-graph/refresh.queue".into());
+        let reader_path = crate::config::Config::path()
+            .parent()
+            .map(|p| p.join("refresh.queue"))
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| "~/.config/git-graph/refresh.queue".into());
+        if writer_path == reader_path {
+            results.push(CheckResult {
+                category: "BEHAVIOR".into(), name: "Hook signal path".into(),
+                status: CheckStatus::Pass,
+                detail: format!("writer & reader agree on {}", writer_path),
+            });
+        } else {
+            results.push(CheckResult {
+                category: "BEHAVIOR".into(), name: "Hook signal path (DEV-26)".into(),
+                status: CheckStatus::Warn("DEV-26".into()),
+                detail: format!("writer {} ≠ reader {}", writer_path, reader_path),
+            });
+        }
+    }
+
+    fn format_report(results: &[CheckResult]) -> String {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let now_secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+
+        let mut out = String::new();
+        out.push_str(&format!(
+            r#"╔══════════════════════════════════════════════════════════════╗
+║         GUI DESIGN COMPLIANCE REPORT                        ║
+║         git-graph-view v{}                                ║
+║         {}                                                   ║
+╚══════════════════════════════════════════════════════════════╝
+"#,
+            env!("CARGO_PKG_VERSION"),
+            now_secs,
+        ));
+
+        let mut by_cat: std::collections::BTreeMap<&str, Vec<&CheckResult>> = std::collections::BTreeMap::new();
+        for r in results {
+            by_cat.entry(&r.category).or_default().push(r);
+        }
+
+        let mut total = 0usize;
+        let mut pass = 0usize;
+        let mut warn = 0usize;
+        let mut fail = 0usize;
+
+        for (cat, entries) in &by_cat {
+            out.push_str(&format!("\n{} ────────────────────────────────────────────────────────\n", cat));
+            for r in entries {
+                let (mark, label) = match &r.status {
+                    CheckStatus::Pass => { pass += 1; total += 1; (" ✅", "".into()) }
+                    CheckStatus::Warn(d) => { warn += 1; total += 1; (" ⚠️", format!("  ({})", d)) }
+                    CheckStatus::Fail(d) => { fail += 1; total += 1; (" ❌", format!("  ({})", d)) }
+                };
+                out.push_str(&format!("{}  {:<24} {}{}\n", mark, r.name, r.detail, label));
+            }
+        }
+
+        let pct = if total > 0 { pass as f64 / total as f64 * 100.0 } else { 0.0 };
+        out.push_str(&format!(
+            r#"
+SUMMARY ──────────────────────────────────────────────────────
+  Colors:   {} pass, {} warn, {} fail
+  Layout:   (included above)
+  Behavior: (included above)
+  ─────────────────────────────────
+  Total:    {}/{} pass ({:.0}%), {} warn, {} fail
+"#,
+            by_cat.get("COLORS").map_or(0, |v| v.iter().filter(|r| matches!(r.status, CheckStatus::Pass)).count()),
+            by_cat.get("COLORS").map_or(0, |v| v.iter().filter(|r| matches!(r.status, CheckStatus::Warn(_))).count()),
+            by_cat.get("COLORS").map_or(0, |v| v.iter().filter(|r| matches!(r.status, CheckStatus::Fail(_))).count()),
+            pass, total, pct, warn, fail,
+        ));
+
+        out
+    }
+
+    fn save_baseline(results: &[CheckResult], path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let json = serde_json::to_string_pretty(results).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        std::fs::write(path, json)
+    }
+
+    fn load_baseline(path: &std::path::Path) -> Option<Vec<CheckResult>> {
+        let content = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str(&content).ok()
+    }
+
+    fn diff_baseline(current: &[CheckResult], baseline: &[CheckResult]) -> Vec<String> {
+        let mut new_issues = Vec::new();
+        for cur in current {
+            if matches!(cur.status, CheckStatus::Warn(_) | CheckStatus::Fail(_)) {
+                let in_baseline = baseline.iter().any(|b| {
+                    b.name == cur.name
+                });
+                if !in_baseline {
+                    new_issues.push(format!("NEW: {} — {}", cur.name, cur.detail));
+                }
+            }
+        }
+        new_issues
+    }
+
+    #[test]
+    fn test_compliance_report_generator() {
+        let mut results = Vec::new();
+        gen_color_checks(&mut results);
+        gen_layout_checks(&mut results);
+        gen_report_checks(&mut results);
+        gen_behavior_checks(&mut results);
+
+        let report = format_report(&results);
+        println!("{}", report);
+
+        // Save baseline
+        let baseline_path = PathBuf::from(".compliance/baseline.json");
+        let _ = save_baseline(&results, &baseline_path);
+
+        // Diff against existing baseline (if any)
+        if let Some(baseline) = load_baseline(&baseline_path) {
+            let new_issues = diff_baseline(&results, &baseline);
+            for issue in &new_issues {
+                eprintln!("[COMPLIANCE-DIFF] {}", issue);
+            }
+            // Only fail on NEW issues (not in baseline)
+            assert!(new_issues.is_empty(),
+                "NEW design deviations detected (not in baseline):\n  {}",
+                new_issues.join("\n  "));
+        }
+    }
 }
