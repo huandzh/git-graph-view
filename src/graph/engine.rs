@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use crate::graph::{GraphData, Ref};
+use crate::graph::{GraphData, Ref, Edge/*, EdgeStyle*/};
 use crate::graph::parser::parse_graph_output;
 
 /// Run `git log --graph` in a repository and parse the output.
@@ -118,26 +118,38 @@ pub fn graph_to_mermaid(graph: &GraphData, compress: bool) -> String {
     let mut out = String::new();
     out.push_str("gitGraph\n");
 
-    // Track branches we've declared
     let mut declared_branches: Vec<String> = Vec::new();
     let mut current_branch = "main".to_string();
 
+    // Compute branch assignment for each commit
+    let mut commit_branch: Vec<Option<String>> = vec![None; graph.nodes.len()];
+    for (i, node) in graph.nodes.iter().enumerate() {
+        if let Some(br) = node.refs.iter().find(|r| matches!(r.kind, crate::graph::RefKind::Branch)) {
+            current_branch = br.name.clone();
+        }
+        commit_branch[i] = Some(current_branch.clone());
+    }
+
+    // Collect outgoing edges per node
+    let outgoing_edges: Vec<Vec<&Edge>> = graph.nodes.iter().enumerate().map(|(i, _)| {
+        graph.edges.iter().filter(|e| e.from == i).collect()
+    }).collect();
+
+    current_branch = "main".to_string();
+
     for (i, node) in graph.nodes.iter().enumerate() {
         if compress && i > 0 {
-            // Skip linear commits if compress mode
             let has_branch_ref = node.refs.iter().any(|r| matches!(r.kind, crate::graph::RefKind::Branch));
             let has_tag = node.refs.iter().any(|r| matches!(r.kind, crate::graph::RefKind::Tag));
             let incoming_edges: Vec<_> = graph.edges.iter().filter(|e| e.to == i).collect();
-            let outgoing_edges: Vec<_> = graph.edges.iter().filter(|e| e.from == i).collect();
             let is_merge = incoming_edges.len() > 1;
-            let is_branch_point = outgoing_edges.len() > 1;
+            let is_branch_point = outgoing_edges[i].len() > 1;
 
             if !has_branch_ref && !has_tag && !is_merge && !is_branch_point {
-                continue; // skip linear, non-ref commit
+                continue;
             }
         }
 
-        // Find branch for this commit
         if let Some(br) = node.refs.iter().find(|r| matches!(r.kind, crate::graph::RefKind::Branch)) {
             if !declared_branches.contains(&br.name) && br.name != current_branch {
                 out.push_str(&format!("  branch {}\n", br.name));
@@ -147,9 +159,21 @@ pub fn graph_to_mermaid(graph: &GraphData, compress: bool) -> String {
                 out.push_str(&format!("  checkout {}\n", br.name));
                 current_branch = br.name.clone();
             }
-        } else if let Some(_head) = &graph.head {
-            // Follow HEAD's branch if no explicit branch on this commit
-            // (stays on current branch)
+        }
+
+        // Check if this is a merge commit (multiple parents)
+        if outgoing_edges[i].len() > 1 {
+            // Find the branch being merged (a parent's branch != current branch)
+            for edge in &outgoing_edges[i] {
+                if edge.to < commit_branch.len() {
+                    if let Some(ref parent_branch) = commit_branch[edge.to] {
+                        if *parent_branch != current_branch {
+                            out.push_str(&format!("  merge {}\n", parent_branch));
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         let short_hash = &node.hash[..7.min(node.hash.len())];

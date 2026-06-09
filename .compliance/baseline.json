@@ -108,43 +108,15 @@
     "detail": "12 matches design"
   },
   {
-    "category": "COLORS",
-    "name": "EDGE_DIRECT (DEV-8)",
-    "status": {
-      "Warn": "DEV-8"
-    },
-    "detail": "#8080a0 ≠ design #4a556e"
-  },
-  {
-    "category": "COLORS",
-    "name": "EDGE_MERGE (DEV-8)",
-    "status": {
-      "Warn": "DEV-8"
-    },
-    "detail": "#c08040 ≠ design #d29922"
-  },
-  {
-    "category": "COLORS",
-    "name": "ACCENT_RED (DEV-23)",
-    "status": {
-      "Warn": "DEV-23"
-    },
-    "detail": "commented out, design requires #ef4444"
+    "category": "BEHAVIOR",
+    "name": "Mermaid merge",
+    "status": "Pass",
+    "detail": "merge statement emitted for merge commits"
   },
   {
     "category": "BEHAVIOR",
-    "name": "Mermaid merge (DEV-17)",
-    "status": {
-      "Warn": "DEV-17"
-    },
-    "detail": "no 'merge' statement emitted for merge commits"
-  },
-  {
-    "category": "BEHAVIOR",
-    "name": "Hook signal path (DEV-26)",
-    "status": {
-      "Warn": "DEV-26"
-    },
-    "detail": "writer C:\\Users\\huandzh\\.git-graph\\refresh.queue ≠ reader C:\\Users\\huandzh\\AppData\\Roaming\\git-graph\\refresh.queue"
+    "name": "Hook signal path",
+    "status": "Pass",
+    "detail": "writer & reader agree on C:\\Users\\huandzh\\AppData\\Roaming\\git-graph\\refresh.queue"
   }
 ]

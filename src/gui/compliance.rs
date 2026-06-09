@@ -100,12 +100,9 @@ fn to_rgb(c: (u8, u8, u8)) -> Color32 {
     Color32::from_rgb(c.0, c.1, c.2)
 }
 
-// Current implementation values for things not exported as constants.
-// These document what the code currently does vs what the design says.
-mod impl_values {
-    pub(super) const EDGE_DIRECT_IMPL: (u8, u8, u8) = (0x80, 0x80, 0xa0);
-    pub(super) const EDGE_MERGE_IMPL: (u8, u8, u8) = (0xc0, 0x80, 0x40);
-}
+// Implementation values have been moved to style.rs as public constants:
+// EDGE_COLOR → matches DESIGN.colors.edge_direct
+// MERGE_EDGE → matches DESIGN.colors.edge_merge
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -218,42 +215,36 @@ pub(crate) mod tests {
         assert_eq!(BRANCH_COLORS.len(), DESIGN.graph.branch_color_count);
     }
 
-    // ── Compliance report: known deviations logged as warnings ──
+    // ── Edge / accent colors now comply with design ──
 
     #[test]
     fn test_edge_direct_report() {
-        let impl_c = to_rgb(impl_values::EDGE_DIRECT_IMPL);
-        let design_c = to_rgb(DESIGN.colors.edge_direct);
-        if impl_c != design_c {
-            eprintln!(
-                "[COMPLIANCE] DEV-8: Edge::Direct (graph_widget) = #{:02x}{:02x}{:02x}, design says #{:02x}{:02x}{:02x}",
-                impl_c.r(), impl_c.g(), impl_c.b(),
-                DESIGN.colors.edge_direct.0, DESIGN.colors.edge_direct.1, DESIGN.colors.edge_direct.2
-            );
-        }
+        let actual = crate::gui::style::EDGE_COLOR;
+        let expected = to_rgb(DESIGN.colors.edge_direct);
+        assert_eq!(actual, expected,
+            "EDGE_COLOR #{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+            actual.r(), actual.g(), actual.b(),
+            DESIGN.colors.edge_direct.0, DESIGN.colors.edge_direct.1, DESIGN.colors.edge_direct.2);
     }
 
     #[test]
     fn test_edge_merge_report() {
-        let impl_c = to_rgb(impl_values::EDGE_MERGE_IMPL);
-        let design_c = to_rgb(DESIGN.colors.edge_merge);
-        if impl_c != design_c {
-            eprintln!(
-                "[COMPLIANCE] DEV-8: Edge::Merge (graph_widget) = #{:02x}{:02x}{:02x}, design says #{:02x}{:02x}{:02x}",
-                impl_c.r(), impl_c.g(), impl_c.b(),
-                DESIGN.colors.edge_merge.0, DESIGN.colors.edge_merge.1, DESIGN.colors.edge_merge.2
-            );
-        }
+        let actual = crate::gui::style::MERGE_EDGE;
+        let expected = to_rgb(DESIGN.colors.edge_merge);
+        assert_eq!(actual, expected,
+            "MERGE_EDGE #{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+            actual.r(), actual.g(), actual.b(),
+            DESIGN.colors.edge_merge.0, DESIGN.colors.edge_merge.1, DESIGN.colors.edge_merge.2);
     }
 
     #[test]
     fn test_accent_red_report() {
-        if let Some(expected) = DESIGN.colors.accent_red {
-            eprintln!(
-                "[COMPLIANCE] DEV-23: ACCENT_RED = commented out, design requires #{:02x}{:02x}{:02x}",
-                expected.0, expected.1, expected.2
-            );
-        }
+        let actual = crate::gui::style::ACCENT_RED;
+        let expected = to_rgb(DESIGN.colors.accent_red.expect("design must define ACCENT_RED"));
+        assert_eq!(actual, expected,
+            "ACCENT_RED #{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+            actual.r(), actual.g(), actual.b(),
+            expected.r(), expected.g(), expected.b());
     }
 
     // ── D3 Behavioral Compliance ──
@@ -297,24 +288,18 @@ pub(crate) mod tests {
 
         let mermaid = crate::graph::engine::graph_to_mermaid(&graph, false);
 
-        // DEV-17: Mermaid output does not emit 'merge' for commits with two parents
-        if !mermaid.contains("merge") {
-            eprintln!(
-                "[COMPLIANCE] DEV-17: graph_to_mermaid does not emit 'merge' for merge commits"
-            );
-            eprintln!("  Output:\n{mermaid}");
-        }
-
+        assert!(mermaid.contains("merge"), "mermaid output must contain 'merge' for merge commits\nOutput:\n{mermaid}");
         assert!(mermaid.contains("gitGraph"), "mermaid must start with gitGraph");
         assert!(mermaid.contains("commit id:"), "mermaid must contain commit entries");
     }
 
     #[test]
-    fn test_dimming_scope() {
+    fn test_dimming_scope_unmerged_branch() {
         use crate::gui::graph_widget;
         use crate::gui::harness::harness::UiHarness;
 
         let mut harness = UiHarness::new();
+        // Feature branch has NOT been merged into main → should NOT be dimmed
         let graph = GraphData {
             nodes: vec![
                 CommitNode {
@@ -352,8 +337,6 @@ pub(crate) mod tests {
         let fills = harness.circle_fills(&output);
         assert!(fills.len() >= 2, "should have at least 2 circle fills, got {}: {:?}", fills.len(), fills);
 
-        // fills[0] = main commit circle (HEAD_COLOR gold fill)
-        // fills[1..] = HEAD indicator ring (TRANSPARENT) + feature commit circle
         let main_fill = fills[0];
         let feature_fill = if fills.len() >= 3 && fills[1] == egui::Color32::TRANSPARENT {
             fills[2]
@@ -366,6 +349,112 @@ pub(crate) mod tests {
             main_fill.r(), main_fill.g(), main_fill.b());
 
         let feature_full = crate::gui::branch_color("feature");
+        assert_eq!(
+            (feature_fill.r(), feature_fill.g(), feature_fill.b()),
+            (feature_full.r(), feature_full.g(), feature_full.b()),
+            "unmerged feature commit should NOT be dimmed (full color #{:02x}{:02x}{:02x}), got #{:02x}{:02x}{:02x}",
+            feature_full.r(), feature_full.g(), feature_full.b(),
+            feature_fill.r(), feature_fill.g(), feature_fill.b(),
+        );
+    }
+
+    #[test]
+    fn test_dimming_scope_merged_branch() {
+        use crate::gui::graph_widget;
+        use crate::gui::harness::harness::UiHarness;
+
+        let mut harness = UiHarness::new();
+        // Feature branch HAS been merged into main → should be dimmed
+        let graph = GraphData {
+            nodes: vec![
+                CommitNode {
+                    hash: "a1111111111111111111111111111111111111111".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-01".into(),
+                    message: "Base".into(),
+                    refs: vec![
+                        Ref { kind: RefKind::Head, name: "main".into() },
+                        Ref { kind: RefKind::Branch, name: "main".into() },
+                    ],
+                    column: 0,
+                },
+                CommitNode {
+                    hash: "b2222222222222222222222222222222222222222".into(),
+                    author: "Bob".into(),
+                    date: "2025-01-02".into(),
+                    message: "Feature".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "feature".into() }],
+                    column: 1,
+                },
+            ],
+            edges: vec![
+                Edge { from: 1, to: 0, style: EdgeStyle::Direct },
+                // Dummy merge edge: commit 0 on main merges into commit 0 from feature
+                // But commit 0 is the oldest — this is artificial.
+                // For a real merge, we need a merge commit on HEAD that has a feature branch parent.
+                // Create a 3-node graph instead:
+            ],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+
+        // This graph has no real merge — create a proper one
+        let graph = GraphData {
+            nodes: vec![
+                CommitNode {
+                    hash: "a1111111111111111111111111111111111111111".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-01".into(),
+                    message: "Base".into(),
+                    refs: vec![
+                        Ref { kind: RefKind::Head, name: "main".into() },
+                        Ref { kind: RefKind::Branch, name: "main".into() },
+                    ],
+                    column: 0,
+                },
+                CommitNode {
+                    hash: "b2222222222222222222222222222222222222222".into(),
+                    author: "Bob".into(),
+                    date: "2025-01-02".into(),
+                    message: "Feature work".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "feature".into() }],
+                    column: 1,
+                },
+                CommitNode {
+                    hash: "c3333333333333333333333333333333333333333".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-03".into(),
+                    message: "Merge feature into main".into(),
+                    refs: vec![
+                        Ref { kind: RefKind::Branch, name: "main".into() },
+                    ],
+                    column: 0,
+                },
+            ],
+            edges: vec![
+                Edge { from: 1, to: 0, style: EdgeStyle::Direct },
+                Edge { from: 2, to: 0, style: EdgeStyle::Merge },
+                Edge { from: 2, to: 1, style: EdgeStyle::Merge },
+            ],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+
+        let mut selected = None;
+        let mut pan = egui::Vec2::ZERO;
+        let mut scale = 1.0;
+
+        let output = harness.draw(|ui| {
+            graph_widget::draw(ui, &graph, &mut selected, &mut pan, &mut scale);
+        });
+
+        let fills = harness.circle_fills(&output);
+        assert!(fills.len() >= 3, "should have at least 3 circle fills, got {}: {:?}", fills.len(), fills);
+
+        // fills[0] = node 0 fill (HEAD_COLOR)
+        // fills[1] = node 0 HEAD ring (TRANSPARENT, only if HEAD matched)
+        // fills[2] = node 1 fill (feature branch) — this is what we want
+        let feature_fill = fills[2];
+
+        let feature_full = crate::gui::branch_color("feature");
         let expected_dim_r = (feature_full.r() as f32 * 0.7) as u8;
         let expected_dim_g = (feature_full.g() as f32 * 0.7) as u8;
         let expected_dim_b = (feature_full.b() as f32 * 0.7) as u8;
@@ -373,47 +462,28 @@ pub(crate) mod tests {
         assert_eq!(
             (feature_fill.r(), feature_fill.g(), feature_fill.b()),
             (expected_dim_r, expected_dim_g, expected_dim_b),
-            "feature branch commit should be dimmed to 0.7x (#{:02x}{:02x}{:02x} → #{:02x}{:02x}{:02x}), got #{:02x}{:02x}{:02x}",
+            "merged feature commit should be dimmed to 0.7x (#{:02x}{:02x}{:02x} → #{:02x}{:02x}{:02x}), got #{:02x}{:02x}{:02x}",
             feature_full.r(), feature_full.g(), feature_full.b(),
             expected_dim_r, expected_dim_g, expected_dim_b,
             feature_fill.r(), feature_fill.g(), feature_fill.b(),
-        );
-
-        // DEV-9: Dimming applies to ALL non-HEAD commits, not just merged branches
-        eprintln!(
-            "[COMPLIANCE] DEV-9: Dimming factor is 0.7 (correct) but applies to ALL non-HEAD branches, not just merged ones"
         );
     }
 
     #[test]
     fn test_hook_signal_path() {
-        // Hook writer (hooks.rs) writes to: $HOME/.git-graph/refresh.queue
-        let writer_path = dirs::home_dir()
-            .map(|h| h.join(".git-graph").join("refresh.queue"))
-            .unwrap_or_else(|| PathBuf::from("~/.git-graph/refresh.queue"));
+        // Hook writer (hooks.rs) writes to: Config::path().parent()/refresh.queue
+        let writer_path = crate::hooks::queue_path();
 
         // Tracker reader (tracker.rs::check_hook_signals) reads from: config_dir/refresh.queue
-        // where config_dir = Config::path().parent() ≈ ~/.config/git-graph/refresh.queue
         let reader_path = crate::config::Config::path()
             .parent()
             .map(|p| p.join("refresh.queue"))
             .unwrap_or_else(|| PathBuf::from("~/.config/git-graph/refresh.queue"));
 
-        // DEV-26: These paths differ — writer uses ~/.git-graph/, reader uses ~/.config/git-graph/
-        if writer_path != reader_path {
-            eprintln!(
-                "[COMPLIANCE] DEV-26: Hook signal path mismatch"
-            );
-            eprintln!("  Writer (hooks.rs):  {:?}", writer_path);
-            eprintln!("  Reader (tracker.rs): {:?}", reader_path);
-        }
-
-        assert!(writer_path.file_name() == reader_path.file_name(),
-            "at least the filename should match — both should reference 'refresh.queue'");
         assert_eq!(
-            writer_path.file_name().unwrap(),
-            reader_path.file_name().unwrap(),
-            "hook signal filename mismatch"
+            writer_path, reader_path,
+            "DEV-26: hook writer and reader paths must agree\n  Writer: {:?}\n  Reader: {:?}",
+            writer_path, reader_path,
         );
     }
 
@@ -496,36 +566,39 @@ pub(crate) mod tests {
     }
 
     fn gen_report_checks(results: &mut Vec<CheckResult>) {
-        let impl_edge_direct = to_rgb(impl_values::EDGE_DIRECT_IMPL);
+        use crate::gui::style::{EDGE_COLOR, MERGE_EDGE, ACCENT_RED};
         let design_edge_direct = to_rgb(DESIGN.colors.edge_direct);
-        if impl_edge_direct != design_edge_direct {
+        if EDGE_COLOR != design_edge_direct {
             results.push(CheckResult {
-                category: "COLORS".into(), name: "EDGE_DIRECT (DEV-8)".into(),
-                status: CheckStatus::Warn("DEV-8".into()),
+                category: "COLORS".into(), name: "EDGE_DIRECT".into(),
+                status: CheckStatus::Fail(String::new()),
                 detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
-                    impl_edge_direct.r(), impl_edge_direct.g(), impl_edge_direct.b(),
+                    EDGE_COLOR.r(), EDGE_COLOR.g(), EDGE_COLOR.b(),
                     DESIGN.colors.edge_direct.0, DESIGN.colors.edge_direct.1, DESIGN.colors.edge_direct.2),
             });
         }
 
-        let impl_edge_merge = to_rgb(impl_values::EDGE_MERGE_IMPL);
         let design_edge_merge = to_rgb(DESIGN.colors.edge_merge);
-        if impl_edge_merge != design_edge_merge {
+        if MERGE_EDGE != design_edge_merge {
             results.push(CheckResult {
-                category: "COLORS".into(), name: "EDGE_MERGE (DEV-8)".into(),
-                status: CheckStatus::Warn("DEV-8".into()),
+                category: "COLORS".into(), name: "EDGE_MERGE".into(),
+                status: CheckStatus::Fail(String::new()),
                 detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
-                    impl_edge_merge.r(), impl_edge_merge.g(), impl_edge_merge.b(),
+                    MERGE_EDGE.r(), MERGE_EDGE.g(), MERGE_EDGE.b(),
                     DESIGN.colors.edge_merge.0, DESIGN.colors.edge_merge.1, DESIGN.colors.edge_merge.2),
             });
         }
 
         if let Some(expected) = DESIGN.colors.accent_red {
-            results.push(CheckResult {
-                category: "COLORS".into(), name: "ACCENT_RED (DEV-23)".into(),
-                status: CheckStatus::Warn("DEV-23".into()),
-                detail: format!("commented out, design requires #{:02x}{:02x}{:02x}", expected.0, expected.1, expected.2),
-            });
+            if (ACCENT_RED.r(), ACCENT_RED.g(), ACCENT_RED.b()) != expected {
+                results.push(CheckResult {
+                    category: "COLORS".into(), name: "ACCENT_RED".into(),
+                    status: CheckStatus::Fail(String::new()),
+                    detail: format!("#{:02x}{:02x}{:02x} ≠ design #{:02x}{:02x}{:02x}",
+                        ACCENT_RED.r(), ACCENT_RED.g(), ACCENT_RED.b(),
+                        expected.0, expected.1, expected.2),
+                });
+            }
         }
     }
 
@@ -573,11 +646,8 @@ pub(crate) mod tests {
             });
         }
 
-        // Hook signal path
-        let writer_path = dirs::home_dir()
-            .map(|h| h.join(".git-graph").join("refresh.queue"))
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| "~/.git-graph/refresh.queue".into());
+        // Hook signal path — both now use Config::path().parent()
+        let writer_path = crate::hooks::queue_path().to_string_lossy().to_string();
         let reader_path = crate::config::Config::path()
             .parent()
             .map(|p| p.join("refresh.queue"))
@@ -592,7 +662,7 @@ pub(crate) mod tests {
         } else {
             results.push(CheckResult {
                 category: "BEHAVIOR".into(), name: "Hook signal path (DEV-26)".into(),
-                status: CheckStatus::Warn("DEV-26".into()),
+                status: CheckStatus::Fail(String::new()),
                 detail: format!("writer {} ≠ reader {}", writer_path, reader_path),
             });
         }

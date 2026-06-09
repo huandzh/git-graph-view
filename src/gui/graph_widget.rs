@@ -1,6 +1,6 @@
 use egui::{Ui, Pos2, Color32, Stroke, Vec2};
 use crate::graph::{GraphData, EdgeStyle};
-use crate::gui::{node_pos, branch_color, NODE_RADIUS, COLUMN_GAP, ROW_GAP, HEAD_COLOR, DIM_TEXT, GRID_LINE, ACCENT};
+use crate::gui::{node_pos, branch_color, NODE_RADIUS, COLUMN_GAP, ROW_GAP, HEAD_COLOR, DIM_TEXT, GRID_LINE, ACCENT, EDGE_COLOR, MERGE_EDGE};
 
 pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pan: &mut Vec2, scale: &mut f32) {
     let (response, painter) = ui.allocate_painter(
@@ -59,8 +59,8 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
         let p2 = to_screen(to_pos);
 
         let color = match edge.style {
-            EdgeStyle::Direct => Color32::from_rgb(0x80, 0x80, 0xa0),
-            EdgeStyle::Merge => Color32::from_rgb(0xc0, 0x80, 0x40),
+            EdgeStyle::Direct => EDGE_COLOR,
+            EdgeStyle::Merge => MERGE_EDGE,
             EdgeStyle::Branch => Color32::from_rgb(0x60, 0xa0, 0x60),
         };
 
@@ -99,19 +99,35 @@ pub fn draw(ui: &mut Ui, graph: &GraphData, selected_idx: &mut Option<usize>, pa
             branch_color(&node.hash[..7.min(node.hash.len())])
         };
 
-        // Dim merged branches
-        let is_head_branch = graph.head.as_ref().map_or(false, |h| {
-            commit_branch[idx].as_ref().map_or(false, |b| *b == h.name)
+        // Determine which branches are merged (have a merge edge from HEAD branch → that branch)
+        let head_name = graph.head.as_ref().map(|h| &h.name);
+        let mut merged_branches: Vec<&str> = Vec::new();
+        for edge in &graph.edges {
+            if matches!(edge.style, EdgeStyle::Merge) {
+                if let (Some(from_branch), Some(to_branch)) = (
+                    commit_branch.get(edge.from).and_then(|b| b.as_deref()),
+                    commit_branch.get(edge.to).and_then(|b| b.as_deref()),
+                ) {
+                    if head_name.map_or(false, |h| from_branch == h) && to_branch != from_branch {
+                        if !merged_branches.contains(&to_branch) {
+                            merged_branches.push(to_branch);
+                        }
+                    }
+                }
+            }
+        }
+
+        let is_merged_branch = commit_branch[idx].as_deref().map_or(false, |b| {
+            !head_name.map_or(false, |h| b == h) && merged_branches.contains(&b)
         });
-        let final_color = if is_head_branch {
-            node_color
-        } else {
-            // Slightly dim non-HEAD branch commits
+        let final_color = if is_merged_branch {
             Color32::from_rgb(
                 (node_color.r() as f32 * 0.7) as u8,
                 (node_color.g() as f32 * 0.7) as u8,
                 (node_color.b() as f32 * 0.7) as u8,
             )
+        } else {
+            node_color
         };
 
         let is_selected = selected_idx.as_ref() == Some(&idx);

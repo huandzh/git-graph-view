@@ -1,21 +1,37 @@
 use std::path::PathBuf;
 
+pub(crate) fn config_queue_dir() -> PathBuf {
+    crate::config::Config::path().parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| {
+            dirs::config_dir()
+                .expect("config dir exists")
+                .join("git-graph")
+        })
+}
+
+pub(crate) fn queue_path() -> PathBuf {
+    config_queue_dir().join("refresh.queue")
+}
+
 pub fn install_hooks() -> Result<(), String> {
     let hooks_dir = find_hooks_dir().ok_or("not inside a git repository")?;
+    let queue = std::fs::canonicalize(&config_queue_dir())
+        .unwrap_or_else(|_| config_queue_dir())
+        .to_string_lossy()
+        .replace('\\', "/");
 
     let post_commit_script = format!(
         r##"#!/bin/sh
-mkdir -p "$HOME/.git-graph"
-echo "$(pwd)" >> "$HOME/.git-graph/refresh.queue"
-"##
-    );
+mkdir -p "{queue}"
+echo "$(pwd)" >> "{queue}/refresh.queue"
+"##, queue = queue);
 
     let post_merge_script = format!(
         r##"#!/bin/sh
-mkdir -p "$HOME/.git-graph"
-echo "$(pwd)" >> "$HOME/.git-graph/refresh.queue"
-"##
-    );
+mkdir -p "{queue}"
+echo "$(pwd)" >> "{queue}/refresh.queue"
+"##, queue = queue);
 
     let pc_path = hooks_dir.join("post-commit");
     let pm_path = hooks_dir.join("post-merge");

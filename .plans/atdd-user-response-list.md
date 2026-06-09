@@ -4,6 +4,12 @@
 
 ## GUI
 
+* no way to remove repo from monitoring list
+* no way to toggle auto or manual check
+* doen't connect branch relation in graph when branch in different graph column(e.g. a new branch is forked from main stream and had new commits is diplayed in different column but the branch is not connect to forked branch)
+* the graph is vertical now(is it divered from design?)
+* there are three refresh related button, what are their functions?
+
 * ~~unable to test gui for major features, for:~~
     * ~~no way to add a monitoring repo~~ → **Closed** by commit `644968b`. Implemented "Add Repo" button with `rfd::FileDialog` file picker. Verifies `.git` exists before adding. Persists to config automatically.
     * ~~gui is of lower contrast and hard to read, should use a modern aesthetic front end design~~ → **Closed** by commit `644968b`. Complete theme overhaul:

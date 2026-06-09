@@ -19,14 +19,14 @@ pub const DIM_TEXT: Color32 = Color32::from_rgb(0x8b, 0x94, 0xa6);       // seco
 // ─── Accent colors ───
 pub const ACCENT: Color32 = Color32::from_rgb(0x58, 0xa6, 0xff);         // blue (primary action)
 pub const ACCENT_GREEN: Color32 = Color32::from_rgb(0x3f, 0xb9, 0x50);   // green (success, merged)
-// pub const ACCENT_RED: Color32 = Color32::from_rgb(0xef, 0x44, 0x44);     // red (error, unmerged)
+pub const ACCENT_RED: Color32 = Color32::from_rgb(0xef, 0x44, 0x44);     // red (error, unmerged)
 pub const ACCENT_ORANGE: Color32 = Color32::from_rgb(0xd2, 0x99, 0x22);  // orange (warning, ahead)
 
 // ─── Graph-specific ───
 pub const HEAD_COLOR: Color32 = Color32::from_rgb(0xff, 0xd7, 0x00);     // gold for HEAD
 pub const GRID_LINE: Color32 = Color32::from_rgb(0x1c, 0x23, 0x33);      // subtle grid
-// pub const EDGE_COLOR: Color32 = Color32::from_rgb(0x4a, 0x55, 0x6e);     // default edge line
-// pub const MERGE_EDGE: Color32 = Color32::from_rgb(0xd2, 0x99, 0x22);     // merge edge line
+pub const EDGE_COLOR: Color32 = Color32::from_rgb(0x4a, 0x55, 0x6e);     // default edge line
+pub const MERGE_EDGE: Color32 = Color32::from_rgb(0xd2, 0x99, 0x22);     // merge edge line
 
 // ─── Selection ───
 pub const SELECTION_BG: Color32 = Color32::from_rgb(0x1d, 0x3a, 0x5c);   // selected item bg (#1d3a5c on #151b28 = visible)
