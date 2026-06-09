@@ -5,6 +5,10 @@ pub mod detail_panel;
 pub mod style;
 #[cfg(test)]
 pub(crate) mod compliance;
+#[cfg(test)]
+mod harness;
+#[cfg(test)]
+mod widget_tests;
 
 use std::path::PathBuf;
 use egui::{Color32, Vec2};
