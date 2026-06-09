@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use crate::graph::{GraphData, CommitNode, Ref, RefKind, Edge, EdgeStyle};
     use crate::gui::harness::harness::UiHarness;
 
@@ -221,5 +222,272 @@ mod tests {
         let texts = harness.captured_texts(&output);
         assert!(texts.iter().any(|t| t.contains("Git Graph View")),
             "toolbar should render app title");
+    }
+
+    // ── GT3.1 Repo Panel ──
+
+    #[test]
+    fn test_repo_panel_empty() {
+        let mut harness = UiHarness::new();
+        let cfg = crate::config::Config::default();
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("No repos tracked yet")),
+            "empty repo panel should show 'No repos tracked yet', got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_shows_repos() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos = vec![
+            PathBuf::from("/home/user/project-a"),
+            PathBuf::from("/home/user/project-b"),
+        ];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        app.tracker.cached_graphs.insert(
+            PathBuf::from("/home/user/project-a"),
+            GraphData::new(),
+        );
+        app.tracker.cached_graphs.insert(
+            PathBuf::from("/home/user/project-b"),
+            GraphData::new(),
+        );
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("project-a")),
+            "repo name 'project-a' should appear, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("project-b")),
+            "repo name 'project-b' should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_ok_badge() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo = PathBuf::from("/home/user/project");
+        cfg.tracked_repos = vec![repo.clone()];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        app.tracker.cached_graphs.insert(repo, GraphData::new());
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("[OK]")),
+            "cached repo should show OK badge, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_loading_badge() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos = vec![PathBuf::from("/home/user/project")];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("[...]")),
+            "uncached repo should show '...' badge, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_manual_tracking_badge() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos = vec![PathBuf::from("/home/user/project")];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        app.tracker.cached_graphs.insert(
+            PathBuf::from("/home/user/project"),
+            GraphData::new(),
+        );
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("(MAN)")),
+            "tracking mode badge (MAN) should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_refresh_button() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos = vec![PathBuf::from("/home/user/project")];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Refresh")),
+            "Refresh button should appear when repo is selected, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_auto_refresh_checkbox() {
+        let mut harness = UiHarness::new();
+        let cfg = crate::config::Config::default();
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Auto-refresh")),
+            "Auto-refresh checkbox should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_heading() {
+        let mut harness = UiHarness::new();
+        let cfg = crate::config::Config::default();
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Repositories")),
+            "panel heading 'Repositories' should appear, got: {:?}", texts);
+    }
+
+    // ── GT3.2 Detail Panel ──
+
+    #[test]
+    fn test_detail_panel_no_repo() {
+        let mut harness = UiHarness::new();
+        let mut app = crate::gui::GraphApp::new(&crate::config::Config::default());
+
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Select a repo to begin")),
+            "detail panel should prompt to select repo, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_detail_panel_no_commit() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos = vec![PathBuf::from("/home/user/project")];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Click a commit to see details")),
+            "detail panel should prompt to select commit, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_detail_panel_shows_commit() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = PathBuf::from("/home/user/project");
+        cfg.tracked_repos = vec![repo_path.clone()];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let graph = GraphData {
+            nodes: vec![CommitNode {
+                hash: "abcdef1234567890abcdef1234567890abcdef12".into(),
+                author: "Alice".into(),
+                date: "2025-06-01".into(),
+                message: "Fix critical bug".into(),
+                refs: vec![
+                    Ref { kind: RefKind::Head, name: "main".into() },
+                    Ref { kind: RefKind::Branch, name: "main".into() },
+                ],
+                column: 0,
+            }],
+            edges: vec![],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+        app.tracker.cached_graphs.insert(repo_path.clone(), graph);
+        app.selected_repo = Some(repo_path);
+        app.selected_commit = Some(0);
+
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("SHA")),
+            "commit SHA label should appear, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("abcdef1")),
+            "commit SHA should be shown (first 7 chars), got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("Alice")),
+            "commit author should be shown, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("2025-06-01")),
+            "commit date should be shown, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("Fix critical bug")),
+            "commit message should be shown, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("main")),
+            "branch name 'main' should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_detail_panel_shows_ref_labels() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = PathBuf::from("/home/user/project");
+        cfg.tracked_repos = vec![repo_path.clone()];
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let graph = GraphData {
+            nodes: vec![CommitNode {
+                hash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef".into(),
+                author: "Bob".into(),
+                date: "2025-07-15".into(),
+                message: "Add feature".into(),
+                refs: vec![
+                    Ref { kind: RefKind::Head, name: "develop".into() },
+                    Ref { kind: RefKind::Branch, name: "develop".into() },
+                    Ref { kind: RefKind::Tag, name: "v2.0".into() },
+                ],
+                column: 0,
+            }],
+            edges: vec![],
+            head: Some(Ref { kind: RefKind::Head, name: "develop".into() }),
+        };
+        app.tracker.cached_graphs.insert(repo_path.clone(), graph);
+        app.selected_repo = Some(repo_path);
+        app.selected_commit = Some(0);
+
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Refs")),
+            "Refs section header should appear, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("develop")),
+            "branch name 'develop' should appear, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("v2.0")),
+            "tag name 'v2.0' should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_detail_panel_heading() {
+        let mut harness = UiHarness::new();
+        let cfg = crate::config::Config::default();
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("Commit Details")),
+            "panel heading 'Commit Details' should appear, got: {:?}", texts);
     }
 }
