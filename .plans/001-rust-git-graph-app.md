@@ -397,8 +397,8 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 - [ ] Stash view
 - [ ] WASM build for browser usage
 - [x] Test suite with mock git repos (20 ATDD tests+ 7 unit tests existing)
-- [ ] CI with GitHub Actions
-- [ ] GUI widget-level tests (see [gui-test-suite plan](010-egui-gui-test-suite.md))
+- [x] CI with GitHub Actions
+- [x] GUI widget-level tests (see [gui-test-suite plan](010-egui-gui-test-suite.md))
 
 ---
 

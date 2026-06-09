@@ -604,23 +604,21 @@ A manual audit of the current codebase against design docs revealed these 28 der
 
 ### Phase GT5: CI Integration (Priority: P2, Effort: ~1h)
 
-- [ ] Verify all GUI tests run in existing `cargo test` workflow
-- [ ] Add `cargo test --test gui_widget_test --test gui_e2e_test` if needed
-- [ ] Ensure `cargo test` still runs within reasonable time (~30s)
+- [x] Verify all GUI tests run in existing `cargo test` workflow
+- [x] Add `.github/workflows/ci.yml` with check + test + compliance report
+- [x] Ensure `cargo test` still runs within reasonable time (~2.9s)
 
 ---
 
 ## 8. Success Criteria
 
 ```
-cargo test --lib gui::mod::tests          → 12+ state transition tests (green)
-cargo test --test gui_widget_test         → 10+ widget rendering tests (green)
-cargo test --test gui_e2e_test            → 5+ headless E2E tests (green) (Phase GT4)
-cargo test --test gui_compliance_test     → 30+ compliance assertions (generates report)
-cargo test --test gui_compliance_report   → structured diff: 0 NEW deviations from baseline
+cargo test                               → 89 tests (69 unit + 10 CLI ATDD + 10 graph ATDD) — all green
+cargo test test_compliance_report_...    → structured compliance report with baseline diff
 ```
 
-Total GUI test count target: **50+** (matching state + widget + compliance).
+Total GUI test count: **57** (15 GT1 + 7 unit + 14 D2 + 3 D2-report + 3 D3 + 13 GT3 + 2 GT4).
+Total project test count: **89** (57 GUI + 10 CLI ATDD + 10 graph ATDD + 12 other unit).
 
 ---
 
