@@ -515,7 +515,7 @@ Design Change  ──►  Update Design Manifest
                 Compliance Test Fails (RED)
                         │
                         ▼
-                Developer fixes implementation
+                Fix implementation
                         │
                         ▼
                 Compliance Test Passes (GREEN)
@@ -524,7 +524,7 @@ Design Change  ──►  Update Design Manifest
                 Commit: design manifest + fix
 ```
 
-This inverts the typical flow: when the design changes, you update the manifest first (RED), then fix the implementation (GREEN). It's ATDD applied to design conformance.
+This is ATDD applied to design conformance: the Design Manifest is the acceptance test for the design, written before the implementation is fixed.
 
 ### 6.8 Appendix: Current Derivation Audit
 
