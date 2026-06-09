@@ -61,7 +61,7 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
                         let mut cfg = Config::load();
                         cfg.remove_repo(&repo_path_clone.to_string_lossy());
                         let _ = cfg.save();
-                        state.tracker.cached_graphs.remove(&repo_path_clone);
+                        state.tracker.remove_repo(&repo_path_clone);
                         state.tracking_modes.remove(&repo_path_clone);
                         if state.selected_repo.as_ref() == Some(&repo_path_clone) {
                             state.selected_repo = state.tracker.tracked_repos().first().cloned();
@@ -127,6 +127,7 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
                         state.tracker.cached_graphs.entry(path.clone()).or_insert_with(|| {
                             crate::graph::engine::run_git_log(&path).unwrap_or_default()
                         });
+                        state.tracker.add_repo(path.clone());
                         state.selected_repo = Some(path);
                         let mut cfg = crate::config::Config::load();
                         cfg.add_repo(&path_str);

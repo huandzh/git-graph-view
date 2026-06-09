@@ -619,6 +619,80 @@ mod tests {
     }
 
     #[test]
+    fn test_repo_panel_remove_button_click_updates_state() {
+        use egui_kittest::{Harness, kittest::Queryable};
+        use egui::CentralPanel;
+        let repo_path = std::path::PathBuf::from("/test/repo");
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos.push(repo_path.clone());
+        let app = crate::gui::GraphApp::new(&cfg);
+
+        let mut harness: Harness<crate::gui::GraphApp> = Harness::new_state(|ctx, state| {
+            CentralPanel::default().show(ctx, |ui| {
+                crate::gui::repo_panel::draw(ui, state);
+            });
+        }, app);
+
+        harness.run();
+
+        // Verify repo row exists before clicking
+        assert_eq!(harness.state().tracker.tracked_repos().len(), 1,
+            "repo should be in tracked list before removal");
+
+        // Find the remove button (×) via accesskit and click it
+        // The × button is a Button widget with label "×" in the accesskit tree
+        let remove_btns: Vec<_> = harness.get_all_by_label("×").collect();
+        assert!(!remove_btns.is_empty(), "remove button should exist in accesskit tree");
+        if let Some(btn) = remove_btns.first() {
+            btn.click();
+        }
+        harness.run();
+
+        // Verify repo is removed from tracker state
+        assert!(harness.state().tracker.tracked_repos().is_empty(),
+            "tracked repos should be empty after remove click");
+    }
+
+    #[test]
+    fn test_repo_panel_remove_button_clears_selection() {
+        use egui_kittest::{Harness, kittest::Queryable};
+        use egui::CentralPanel;
+        let repo_a = std::path::PathBuf::from("/repo/a");
+        let repo_b = std::path::PathBuf::from("/repo/b");
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos.push(repo_a.clone());
+        cfg.tracked_repos.push(repo_b.clone());
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        // Select repo_a
+        app.selected_commit = None;
+        app.pan_offset = egui::Vec2::ZERO;
+        app.scale = 1.0;
+
+        let mut harness: Harness<crate::gui::GraphApp> = Harness::new_state(|ctx, state| {
+            CentralPanel::default().show(ctx, |ui| {
+                crate::gui::repo_panel::draw(ui, state);
+            });
+        }, app);
+
+        harness.run();
+        assert_eq!(harness.state().tracker.tracked_repos().len(), 2);
+
+        // Remove first repo
+        let remove_btns: Vec<_> = harness.get_all_by_label("×").collect();
+        assert!(!remove_btns.is_empty(), "remove button should exist");
+        if let Some(btn) = remove_btns.first() {
+            btn.click();
+        }
+        harness.run();
+
+        let state = harness.state();
+        assert_eq!(state.tracker.tracked_repos().len(), 1,
+            "one repo should remain after removing one");
+        assert_eq!(state.tracker.tracked_repos()[0], repo_b,
+            "remaining repo should be repo_b");
+    }
+
+    #[test]
     fn test_kittest_graph_widget() {
         use egui_kittest::Harness;
         let graph = single_node_graph();

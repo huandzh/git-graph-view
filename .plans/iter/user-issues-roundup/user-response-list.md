@@ -5,14 +5,13 @@
 
 ## GUI
 
-### Open
-
-* **remove or add repo to monitoring list only works when restarted the app**
-    - **ATDD gap**: No acceptance test exists that verifies adding or removing a repo at runtime causes the UI to update dynamically without restart.
-    - **TDD gap**: `test_repo_panel_remove_button_exists` (`widget_tests.rs:504`) checks the button renders but does not simulate a click and verify the repo is removed from the app state.
-    - **What's missing**: Either (a) a config file watcher that triggers UI re-load, or (b) an in-memory callback that immediately removes the repo from `GraphApp.tracked_repos` and `GraphApp.tracking_modes` on button press. The `Config::remove_repo()` call exists but the app state may not be fully synchronized.
-
 ### Closed
+
+* ~~**remove or add repo to monitoring list only works when restarted the app**~~
+    - **ATDD**: `test_remove_repo_updates_tracked` (`tracker.rs:87`), `test_add_repo_updates_tracked` (`tracker.rs:108`) — verify `RepoTracker` add/remove methods update the in-memory list immediately
+    - **TDD**: `test_repo_panel_remove_button_click_updates_state` (`widget_tests.rs:621`), `test_repo_panel_remove_button_clears_selection` (`widget_tests.rs:656`) — kittest harness clicks the `×` button and verifies the tracker state updates immediately
+    - **Implementation**: Added `RepoTracker::add_repo()` and `RepoTracker::remove_repo()` methods that update both the in-memory `repos` list and `cached_graphs`. The remove button handler now calls `state.tracker.remove_repo()` (instead of only `Config::remove_repo()` + manual cache cleanup). The add button handler calls `state.tracker.add_repo()`.
+    - **Closed by** `<pending>`
 
 * ~~no way to remove repo from monitoring list~~ → **Closed** by commit `215391c`
     - **ATDD**: `repo_add_list_remove_roundtrip` (`tests/cli_acceptance.rs:80`) — CLI-level add/list/remove round-trip proves persistence works
