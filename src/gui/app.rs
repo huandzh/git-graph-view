@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::gui::GraphApp;
-use crate::gui::{style, repo_panel, graph_widget, detail_panel, TEXT_COLOR, SURFACE};
+use crate::gui::{style, repo_panel, graph_widget, detail_panel};
 
 impl eframe::App for GraphApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -18,17 +18,6 @@ impl eframe::App for GraphApp {
                         .unwrap_or_default();
                     ui.label(format!(" \u{2014} {name}"));
                 }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let refresh_btn = egui::Button::new(
-                        egui::RichText::new("\u{27F3} Refresh").color(TEXT_COLOR)
-                    ).fill(SURFACE);
-                    if ui.add(refresh_btn).clicked() {
-                        if let Some(repo) = &self.selected_repo.clone() {
-                            let _ = self.tracker.refresh_repo(repo);
-                        }
-                    }
-                });
             });
         });
 
@@ -40,7 +29,7 @@ impl eframe::App for GraphApp {
                 repo_panel::draw(ui, self);
             });
 
-        // Bottom panel
+        // Bottom detail panel
         egui::TopBottomPanel::bottom("details")
             .resizable(true)
             .default_height(130.0)
@@ -77,22 +66,21 @@ impl eframe::App for GraphApp {
             }
         });
 
-        // Auto-refresh: interval-based + hook signals
-        if self.auto_refresh {
-            // Interval-based refresh
-            let elapsed = self.last_refresh_time.elapsed();
-            if elapsed.as_secs() >= self.refresh_interval_secs {
-                if let Some(repo) = &self.selected_repo.clone() {
-                    let _ = self.tracker.refresh_repo(repo);
+        // Auto-refresh AUTO repos on interval
+        let now = std::time::Instant::now();
+        for repo in self.tracker.tracked_repos().to_vec() {
+            if self.tracking_modes.get(&repo).map(|s| s.as_str()) == Some("auto") {
+                if self.last_refresh_time.elapsed().as_secs() >= self.refresh_interval_secs {
+                    let _ = self.tracker.refresh_repo(&repo);
                 }
-                self.last_refresh_time = std::time::Instant::now();
             }
+        }
+        self.last_refresh_time = now;
 
-            // Hook signal polling
-            let signals = self.tracker.check_hook_signals();
-            for path in signals {
-                let _ = self.tracker.refresh_repo(&path);
-            }
+        // Hook signal polling (always active)
+        let signals = self.tracker.check_hook_signals();
+        for path in signals {
+            let _ = self.tracker.refresh_repo(&path);
         }
 
         ctx.request_repaint_after(std::time::Duration::from_millis(250));

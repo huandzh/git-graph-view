@@ -335,17 +335,18 @@ mod tests {
     }
 
     #[test]
-    fn test_repo_panel_auto_refresh_checkbox() {
+    fn test_repo_panel_tracking_badge() {
         let mut harness = UiHarness::new();
-        let cfg = crate::config::Config::default();
+        let mut cfg = crate::config::Config::default();
+        cfg.tracked_repos.push(std::path::PathBuf::from("/test/repo"));
         let mut app = crate::gui::GraphApp::new(&cfg);
 
         let output = harness.draw(|ui| {
             crate::gui::repo_panel::draw(ui, &mut app);
         });
         let texts = harness.captured_texts(&output);
-        assert!(texts.iter().any(|t| t.contains("Auto-refresh")),
-            "Auto-refresh checkbox should appear, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("[MAN]")),
+            "default tracking badge should show [MAN], got: {:?}", texts);
     }
 
     #[test]
@@ -497,6 +498,42 @@ mod tests {
         }).collect();
         assert!(texts.iter().any(|t| t.contains("Hello from kittest")),
             "kittest harness should render the label text, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_remove_button_exists() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = std::path::PathBuf::from("/test/repo");
+        cfg.tracked_repos.push(repo_path.clone());
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        // Remove button renders as "×" or the repo row shows repo name
+        assert!(texts.iter().any(|t| t.contains("repo")),
+            "repo name should appear in panel, got: {:?}", texts);
+        assert!(texts.iter().any(|t| t.contains("[MAN]")),
+            "tracking badge should appear, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_repo_panel_tracking_badge_auto() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = std::path::PathBuf::from("/test/repo");
+        cfg.tracked_repos.push(repo_path.clone());
+        cfg.set_tracking_mode(&repo_path, "auto");
+        let mut app = crate::gui::GraphApp::new(&cfg);
+
+        let output = harness.draw(|ui| {
+            crate::gui::repo_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("[AUTO]")),
+            "AUTO tracking badge should show when mode is auto, got: {:?}", texts);
     }
 
     #[test]

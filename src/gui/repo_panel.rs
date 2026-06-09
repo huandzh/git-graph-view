@@ -1,5 +1,6 @@
 use egui::{Ui, CornerRadius, Frame};
 use crate::gui::{PANEL_BG, DIM_TEXT, SURFACE, TEXT_COLOR, SELECTION_BG, ACCENT, ACCENT_GREEN, ACCENT_ORANGE};
+use crate::config::Config;
 
 pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
     let panel_frame = Frame {
@@ -42,33 +43,70 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
                     ("...", ACCENT_ORANGE)
                 };
 
-                // Tracking mode badge
-                let tracking = "MAN";
+                // Tracking mode badge (clickable toggle)
+                let tracking = state.tracking_modes.get(repo_path)
+                    .map(|s| s.as_str()).unwrap_or("man")
+                    .to_string();
+                let label = format!("{}  [{}] ({})", repo_name, badge, if tracking == "auto" { "AUTO" } else { "MAN" });
 
-                let label = format!("{}  [{}] ({})", repo_name, badge, tracking);
+                let repo_path_clone = repo_path.clone();
+                ui.horizontal(|ui| {
+                    ui.set_min_width(ui.available_width());
 
-                if is_selected {
-                    Frame {
-                        fill: SELECTION_BG,
-                        corner_radius: CornerRadius::same(4),
-                        stroke: egui::Stroke::new(1.0, ACCENT),
-                        ..Default::default()
+                    // Remove repo button (small X)
+                    let remove_btn = egui::Button::new(egui::RichText::new("×").color(egui::Color32::from_rgb(0xef, 0x44, 0x44)))
+                        .fill(egui::Color32::TRANSPARENT)
+                        .min_size(egui::vec2(20.0, 20.0));
+                    if ui.add(remove_btn).clicked() {
+                        let mut cfg = Config::load();
+                        cfg.remove_repo(&repo_path_clone.to_string_lossy());
+                        let _ = cfg.save();
+                        state.tracker.cached_graphs.remove(&repo_path_clone);
+                        state.tracking_modes.remove(&repo_path_clone);
+                        if state.selected_repo.as_ref() == Some(&repo_path_clone) {
+                            state.selected_repo = state.tracker.tracked_repos().first().cloned();
+                        }
+                        return;
                     }
-                    .show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        let resp = ui.selectable_label(true, &label);
+
+                    // Repo selectable label
+                    let label2 = label.clone();
+                    if is_selected {
+                        Frame {
+                            fill: SELECTION_BG,
+                            corner_radius: CornerRadius::same(4),
+                            stroke: egui::Stroke::new(1.0, ACCENT),
+                            ..Default::default()
+                        }
+                        .show(ui, |ui| {
+                            let resp = ui.selectable_label(true, &label2);
+                            if resp.clicked() {
+                                state.selected_repo = Some(repo_path_clone.clone());
+                                state.selected_commit = None;
+                            }
+                        });
+                    } else {
+                        let resp = ui.selectable_label(false, &label2);
                         if resp.clicked() {
-                            state.selected_repo = Some(repo_path.clone());
+                            state.selected_repo = Some(repo_path_clone.clone());
                             state.selected_commit = None;
                         }
-                    });
-                } else {
-                    let resp = ui.selectable_label(false, &label);
-                    if resp.clicked() {
-                        state.selected_repo = Some(repo_path.clone());
-                        state.selected_commit = None;
                     }
-                }
+
+                    // Click tracking badge to toggle mode
+                    let badge_resp = if tracking == "auto" {
+                        ui.colored_label(ACCENT_GREEN, "[AUTO]")
+                    } else {
+                        ui.colored_label(DIM_TEXT, "[MAN]")
+                    };
+                    if badge_resp.clicked() {
+                        let new_mode = if tracking == "auto" { "man" } else { "auto" };
+                        let mut cfg = Config::load();
+                        cfg.set_tracking_mode(&repo_path_clone, new_mode);
+                        let _ = cfg.save();
+                        state.tracking_modes.insert(repo_path_clone.clone(), new_mode.to_string());
+                    }
+                });
             }
 
             ui.add_space(8.0);
@@ -109,9 +147,6 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
                 }
             }
 
-            ui.add_space(8.0);
-            ui.separator();
-            ui.checkbox(&mut state.auto_refresh, "Auto-refresh");
         });
     });
 }

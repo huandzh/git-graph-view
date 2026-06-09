@@ -28,7 +28,7 @@ pub struct Ref {
     pub name: String,
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum EdgeStyle {
     Direct,
     Merge,

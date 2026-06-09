@@ -278,28 +278,28 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  Git Graph View — my-project          [Refresh ▼] [⚙ Config] │
+│  Git Graph View — my-project                                │
 ├──────────┬───────────────────────────────────────────────────┤
-│          │                                                   │
-│  Repos   │   ● main ────●────────●───────● (HEAD → main)    │
-│  ─────── │    \         │        │       │                   │
-│  ✓ proj1 │     ● feature─●────────●       │                   │
-│  ○ proj2 │      \       │                │                   │
-│  ○ proj3 │       ●──────●────────────────● (feature)          │
-│          │                                                   │
-│  [Add]   │   ┌──────────────────────────────────────────────┐│
-│          │   │ Commit: a1b2c3d                               ││
-│          │   │ Author: Alice                                 ││
-│          │   │ Date:  2025-06-01                             ││
-│          │   │ ─────────────────                             ││
-│          │   │ Fix: resolve merge conflict in config         ││
-│          │   │                                              ││
-│          │   │ [Show Diff ▶]                               ││
-│          │   └──────────────────────────────────────────────┘│
+│          │    ● (HEAD → main)                               │
+│  Repos   │    │                                             │
+│  ─────── │    ●                                             │
+│  proj1   │    │\                                            │
+│  proj2   │    ● ● (feature)                                │
+│  proj3   │    │                                             │
+│          │    ● (merge)                                     │
+│  [+ Add] │    ┌────────────────────────────────────────────┐│
+│  [×] per │    │ Commit: a1b2c3d                            ││
+│  repo    │    │ Author: Alice                              ││
+│          │    │ Date:  2025-06-01                          ││
+│ [MAN] or │    │ ─────────────────────────                  ││
+│ [AUTO]   │    │ Fix: resolve merge conflict                ││
+│ per repo │    └────────────────────────────────────────────┘│
 ├──────────┴───────────────────────────────────────────────────┤
-│  Last refresh: 2s ago  |  3 repos tracked  |  Auto ✓        │
+│  3 repos (1 AUTO)  |  Refresh: every 30s                     │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+> **Note on layout**: The graph is **vertical** (commits top-to-bottom, columns left-to-right), following `git log --graph` convention. The `────` used in earlier drafts was an ASCII constraint — actual edges are line segments at various angles (Direct = `#4a556e`, Merge = `#d29922`, Branch = `#60a060`).
 
 - **Left sidebar**: scrollable list of tracked repos. Checkmark = active/visible. Click to switch.
 - **Center graph**: custom egui `paint()` widget drawing:

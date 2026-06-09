@@ -10,7 +10,9 @@ use crate::graph::{CommitNode, Edge, EdgeStyle, GraphData, Ref};
 pub fn parse_graph_output(output: &str) -> GraphData {
     let mut graph = GraphData::new();
     let mut column_last: Vec<Option<usize>> = Vec::new();
-    // Connectors from the previous graph lines: maps column → parent commit index to merge with
+    // pending_branches: \ on graph-only lines → Branch edge from next right-column commit
+    let mut pending_branches: Vec<(usize, usize)> = Vec::new();
+    // pending_merges: / on graph-only lines → Merge edge when commit appears at target column
     let mut pending_merges: Vec<(usize, usize)> = Vec::new();
 
     for line in output.lines() {
@@ -20,7 +22,6 @@ pub fn parse_graph_output(output: &str) -> GraphData {
         }
 
         if let Some(star_pos) = trimmed.find('*') {
-            // ── This is a commit line ──
             let column = star_pos / 2;
 
             let after_star = &trimmed[star_pos + 1..].trim_start();
@@ -43,6 +44,18 @@ pub fn parse_graph_output(output: &str) -> GraphData {
                     });
                 }
 
+                // Process pending branches: \ from a lower column means this commit
+                // is a branch forked from that column's last commit
+                let branch_targets: Vec<usize> = pending_branches.drain(..)
+                    .filter(|(col, _)| *col < column)
+                    .map(|(_, idx)| idx)
+                    .collect();
+                for target_idx in branch_targets {
+                    if target_idx != node_idx && !graph.edges.iter().any(|e| e.from == node_idx && e.to == target_idx) {
+                        graph.edges.push(Edge { from: node_idx, to: target_idx, style: EdgeStyle::Branch });
+                    }
+                }
+
                 // Process pending merges where this commit's column appears
                 let mut merge_idxs: Vec<usize> = pending_merges.iter()
                     .filter(|(col, _)| *col == column)
@@ -51,7 +64,6 @@ pub fn parse_graph_output(output: &str) -> GraphData {
                 merge_idxs.sort();
                 merge_idxs.dedup();
                 for target_idx in merge_idxs {
-                    // Don't add self-loops
                     if target_idx != node_idx && !graph.edges.iter().any(|e| e.from == node_idx && e.to == target_idx) {
                         graph.edges.push(Edge {
                             from: node_idx,
@@ -60,45 +72,30 @@ pub fn parse_graph_output(output: &str) -> GraphData {
                         });
                     }
                 }
-                // Also check for connectors on this same line before the star
-                if star_pos > 0 {
-                    let before = &trimmed[..star_pos];
-                    if let Some(bp) = before.rfind('\\') {
-                        let other_col = bp / 2;
-                        if other_col != column && other_col < column_last.len() {
-                            if let Some(prev_idx) = column_last[other_col] {
-                                if !graph.edges.iter().any(|e| e.from == node_idx && e.to == prev_idx) {
-                                    graph.edges.push(Edge { from: node_idx, to: prev_idx, style: EdgeStyle::Merge });
-                                }
-                            }
-                        }
-                    }
-                    if let Some(sp) = before.rfind('/') {
-                        let other_col = sp / 2;
-                        if other_col != column && other_col < column_last.len() {
-                            if let Some(prev_idx) = column_last[other_col] {
-                                if !graph.edges.iter().any(|e| e.from == node_idx && e.to == prev_idx) {
-                                    graph.edges.push(Edge { from: node_idx, to: prev_idx, style: EdgeStyle::Merge });
-                                }
-                            }
-                        }
-                    }
-                }
 
                 column_last[column] = Some(node_idx);
                 pending_merges.clear();
             }
         } else {
-            // ── This is a graph-only line (connector line) ──
-            // Look for connectors: \ connects left-to-right, / connects right-to-left
-            // We pair each \ or / with the last commit in the corresponding column
+            // Graph-only line (connector line)
             for (pos, ch) in trimmed.char_indices() {
                 let col = pos / 2;
                 if col >= column_last.len() {
                     continue;
                 }
-                if ch == '\\' || ch == '/' {
+                if ch == '\\' {
                     if let Some(prev_idx) = column_last[col] {
+                        pending_branches.push((col, prev_idx));
+                    }
+                } else if ch == '/' {
+                    // For /, the parent is typically in the column to the right
+                    let parent_col = col + 1;
+                    let parent_idx = if parent_col < column_last.len() {
+                        column_last[parent_col]
+                    } else {
+                        column_last[col]
+                    };
+                    if let Some(prev_idx) = parent_idx {
                         pending_merges.push((col, prev_idx));
                     }
                 }
@@ -167,6 +164,28 @@ mod tests {
         assert_eq!(graph.nodes[0].message, "Base");
         assert_eq!(graph.nodes[1].message, "Feature work");
         assert_eq!(graph.nodes[2].message, "Merge feature");
+    }
+
+    #[test]
+    fn test_parse_with_branch_edge() {
+        // A simple fork: base commit, then feature branch diverges
+        // git log --graph output for a forked branch:
+        // * a1b2c3 Base (HEAD -> main)
+        // |\
+        // | * b2c3d4 Feature work (feature)
+        // |/
+        // * c3d4e5 Merge feature
+        let output =
+            "* a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s|John|2025-01-01|Base|HEAD -> main\n\
+             |\\\n\
+             | * b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t|Jane|2025-01-02|Feature work|feature\n\
+             |/\n\
+             * c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u|John|2025-01-03|Merge feature|\n";
+        let graph = parse_graph_output(output);
+        // Should have edges: Direct (0→none, 1→0?), Merge/Branch connections
+        // Feature work (node 1) should have a branch relation edge to Base (node 0)
+        assert!(graph.edges.iter().any(|e| e.from == 1 && e.style == EdgeStyle::Branch),
+            "feature commit should have a Branch-style edge to its parent, edges: {:?}", graph.edges);
     }
 
     #[test]

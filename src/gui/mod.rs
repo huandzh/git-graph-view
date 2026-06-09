@@ -10,10 +10,12 @@ mod harness;
 #[cfg(test)]
 mod widget_tests;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use egui::{Color32, Vec2};
 use crate::graph::CommitNode;
 use crate::tracker::RepoTracker;
+use crate::config::Config;
 
 pub use style::*;
 pub struct GraphApp {
@@ -22,20 +24,24 @@ pub struct GraphApp {
     pub selected_commit: Option<usize>,
     pub pan_offset: Vec2,
     pub scale: f32,
-    pub auto_refresh: bool,
+    pub tracking_modes: HashMap<PathBuf, String>,
     pub last_refresh_time: std::time::Instant,
     pub refresh_interval_secs: u64,
 }
 
 impl GraphApp {
-    pub fn new(config: &crate::config::Config) -> Self {
+    pub fn new(config: &Config) -> Self {
+        let modes = config.tracked_repos.iter().map(|p| {
+            let mode = config.get_tracking_mode(p).to_string();
+            (p.clone(), mode)
+        }).collect();
         Self {
             tracker: RepoTracker::new(config),
             selected_repo: config.tracked_repos.first().cloned(),
             selected_commit: None,
             pan_offset: Vec2::ZERO,
             scale: 1.0,
-            auto_refresh: true,
+            tracking_modes: modes,
             last_refresh_time: std::time::Instant::now(),
             refresh_interval_secs: config.auto_refresh_interval.unwrap_or(30),
         }
@@ -105,8 +111,8 @@ mod tests {
         assert!(app.selected_commit.is_none());
         assert_eq!(app.pan_offset, Vec2::ZERO);
         assert_eq!(app.scale, 1.0);
-        assert!(app.auto_refresh);
         assert_eq!(app.refresh_interval_secs, 30);
+        assert!(app.tracking_modes.is_empty());
     }
 
     #[test]
@@ -180,21 +186,23 @@ mod tests {
         assert_eq!(app.scale, 1.5);
     }
 
-    // ── G1.4 Auto-refresh Timer ──
+    // ── G1.4 Refresh Timer ──
 
     #[test]
-    fn test_auto_refresh_default_on() {
-        let app = GraphApp::new(&empty_config());
-        assert!(app.auto_refresh);
+    fn test_tracking_mode_default_man() {
+        let cfg = Config::default();
+        let app = GraphApp::new(&cfg);
+        assert!(app.tracking_modes.is_empty());
     }
 
     #[test]
-    fn test_auto_refresh_toggle() {
-        let mut app = GraphApp::new(&empty_config());
-        app.auto_refresh = false;
-        assert!(!app.auto_refresh);
-        app.auto_refresh = true;
-        assert!(app.auto_refresh);
+    fn test_tracking_mode_from_config() {
+        let mut cfg = Config::default();
+        let path = PathBuf::from("/test/repo");
+        cfg.tracked_repos.push(path.clone());
+        cfg.set_tracking_mode(&path, "auto");
+        let app = GraphApp::new(&cfg);
+        assert_eq!(app.tracking_modes.get(&path).map(|s| s.as_str()), Some("auto"));
     }
 
     #[test]

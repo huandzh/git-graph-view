@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize, Default)]
@@ -7,6 +8,8 @@ pub struct Config {
     pub tracked_repos: Vec<PathBuf>,
     pub auto_refresh_interval: Option<u64>,
     pub theme: Option<String>,
+    #[serde(default)]
+    pub tracking_modes: HashMap<String, String>,
 }
 
 impl Config {
@@ -50,5 +53,61 @@ impl Config {
     pub fn remove_repo(&mut self, path: &str) {
         let pb = PathBuf::from(path);
         self.tracked_repos.retain(|r| r != &pb);
+        self.tracking_modes.remove(path);
+    }
+
+    pub fn get_tracking_mode(&self, path: &Path) -> &str {
+        let key = path.to_string_lossy().to_string();
+        self.tracking_modes.get(&key).map_or("man", |s| s.as_str())
+    }
+
+    pub fn set_tracking_mode(&mut self, path: &Path, mode: &str) {
+        let key = path.to_string_lossy().to_string();
+        if mode == "man" {
+            self.tracking_modes.remove(&key);
+        } else {
+            self.tracking_modes.insert(key, mode.to_string());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_tracking_mode_default_man() {
+        let cfg = Config::default();
+        let path = Path::new("/test/repo");
+        assert_eq!(cfg.get_tracking_mode(path), "man");
+    }
+
+    #[test]
+    fn test_tracking_mode_set_and_get() {
+        let mut cfg = Config::default();
+        let path = Path::new("/test/repo");
+        cfg.set_tracking_mode(path, "auto");
+        assert_eq!(cfg.get_tracking_mode(path), "auto");
+    }
+
+    #[test]
+    fn test_tracking_mode_remove_sets_man() {
+        let mut cfg = Config::default();
+        let path = Path::new("/test/repo");
+        cfg.set_tracking_mode(path, "auto");
+        cfg.set_tracking_mode(path, "man");
+        assert_eq!(cfg.get_tracking_mode(path), "man");
+    }
+
+    #[test]
+    fn test_tracking_mode_remove_repo_cleans_mode() {
+        let mut cfg = Config::default();
+        let path_str = "/test/repo";
+        let path = Path::new(path_str);
+        cfg.add_repo(path_str);
+        cfg.set_tracking_mode(path, "auto");
+        cfg.remove_repo(path_str);
+        assert_eq!(cfg.get_tracking_mode(path), "man");
+        assert!(!cfg.tracked_repos.contains(&PathBuf::from(path_str)));
     }
 }
