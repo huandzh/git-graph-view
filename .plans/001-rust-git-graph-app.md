@@ -173,7 +173,8 @@ git-graph-view/
         ├── 06-test-framework-report.md
         ├── 07-ipc-mechanism-report.md
         ├── 08-design-standards.md
-        └── 09-egui-gui-testing-report.md
+        ├── 09-egui-gui-testing-report.md
+        └── 010-egui-gui-test-suite.md
 ```
 
 ---
@@ -397,7 +398,7 @@ Each subcommand has concise `--help`; using `clap::Args` derive for structured, 
 - [ ] WASM build for browser usage
 - [x] Test suite with mock git repos (20 ATDD tests+ 7 unit tests existing)
 - [ ] CI with GitHub Actions
-- [ ] GUI widget-level tests (see [egui GUI testing report](refs/09-egui-gui-testing-report.md))
+- [ ] GUI widget-level tests (see [gui-test-suite plan](010-egui-gui-test-suite.md))
 
 ---
 
@@ -656,4 +657,5 @@ See [egui GUI testing report](refs/09-egui-gui-testing-report.md) for GUI-specif
 6. ~~Phase 5: Auto-refresh & polish~~ ✅
 7. ~~Phase 6: CLI expansions & daemon~~ ✅
 8. ~~Phase 7: opencode/Claude Code skill~~ ✅
-9. **Phase 8+**: Add GUI widget-level tests (see [egui GUI testing report](refs/09-egui-gui-testing-report.md)), CI with GitHub Actions, diff view, WASM build
+9. **GUI Test Suite**: Implement per [gui-test-suite plan](010-egui-gui-test-suite.md) — Phase GT1 (state tests) highest priority
+10. **Phase 8+**: CI with GitHub Actions, diff view, WASM build
