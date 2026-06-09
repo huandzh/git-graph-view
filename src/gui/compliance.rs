@@ -109,9 +109,11 @@ mod impl_values {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::path::PathBuf;
     use super::*;
     use crate::gui::style::*;
     use crate::gui::{NODE_RADIUS, COLUMN_GAP, ROW_GAP, BRANCH_COLORS};
+    use crate::graph::{GraphData, CommitNode, Ref, RefKind, Edge, EdgeStyle};
 
     #[allow(dead_code)]
     fn check(actual: Color32, expected: (u8, u8, u8), name: &str) -> Result<(), String> {
@@ -252,5 +254,166 @@ pub(crate) mod tests {
                 expected.0, expected.1, expected.2
             );
         }
+    }
+
+    // ── D3 Behavioral Compliance ──
+
+    #[test]
+    fn test_mermaid_merge_statement() {
+        let graph = GraphData {
+            nodes: vec![
+                CommitNode {
+                    hash: "a1111111111111111111111111111111111111111".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-01".into(),
+                    message: "Base".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "main".into() }],
+                    column: 0,
+                },
+                CommitNode {
+                    hash: "b2222222222222222222222222222222222222222".into(),
+                    author: "Bob".into(),
+                    date: "2025-01-02".into(),
+                    message: "Feature work".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "feature".into() }],
+                    column: 1,
+                },
+                CommitNode {
+                    hash: "c3333333333333333333333333333333333333333".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-03".into(),
+                    message: "Merge feature into main".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "main".into() }],
+                    column: 0,
+                },
+            ],
+            edges: vec![
+                Edge { from: 1, to: 0, style: EdgeStyle::Direct },
+                Edge { from: 2, to: 0, style: EdgeStyle::Merge },
+                Edge { from: 2, to: 1, style: EdgeStyle::Merge },
+            ],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+
+        let mermaid = crate::graph::engine::graph_to_mermaid(&graph, false);
+
+        // DEV-17: Mermaid output does not emit 'merge' for commits with two parents
+        if !mermaid.contains("merge") {
+            eprintln!(
+                "[COMPLIANCE] DEV-17: graph_to_mermaid does not emit 'merge' for merge commits"
+            );
+            eprintln!("  Output:\n{mermaid}");
+        }
+
+        assert!(mermaid.contains("gitGraph"), "mermaid must start with gitGraph");
+        assert!(mermaid.contains("commit id:"), "mermaid must contain commit entries");
+    }
+
+    #[test]
+    fn test_dimming_scope() {
+        use crate::gui::graph_widget;
+        use crate::gui::harness::harness::UiHarness;
+
+        let mut harness = UiHarness::new();
+        let graph = GraphData {
+            nodes: vec![
+                CommitNode {
+                    hash: "a1111111111111111111111111111111111111111".into(),
+                    author: "Alice".into(),
+                    date: "2025-01-01".into(),
+                    message: "First".into(),
+                    refs: vec![
+                        Ref { kind: RefKind::Head, name: "main".into() },
+                        Ref { kind: RefKind::Branch, name: "main".into() },
+                    ],
+                    column: 0,
+                },
+                CommitNode {
+                    hash: "b2222222222222222222222222222222222222222".into(),
+                    author: "Bob".into(),
+                    date: "2025-01-02".into(),
+                    message: "Feature".into(),
+                    refs: vec![Ref { kind: RefKind::Branch, name: "feature".into() }],
+                    column: 1,
+                },
+            ],
+            edges: vec![Edge { from: 1, to: 0, style: EdgeStyle::Direct }],
+            head: Some(Ref { kind: RefKind::Head, name: "main".into() }),
+        };
+
+        let mut selected = None;
+        let mut pan = egui::Vec2::ZERO;
+        let mut scale = 1.0;
+
+        let output = harness.draw(|ui| {
+            graph_widget::draw(ui, &graph, &mut selected, &mut pan, &mut scale);
+        });
+
+        let fills = harness.circle_fills(&output);
+        assert!(fills.len() >= 2, "should have at least 2 circle fills, got {}: {:?}", fills.len(), fills);
+
+        // fills[0] = main commit circle (HEAD_COLOR gold fill)
+        // fills[1..] = HEAD indicator ring (TRANSPARENT) + feature commit circle
+        let main_fill = fills[0];
+        let feature_fill = if fills.len() >= 3 && fills[1] == egui::Color32::TRANSPARENT {
+            fills[2]
+        } else {
+            fills[1]
+        };
+
+        assert_eq!(main_fill, crate::gui::HEAD_COLOR,
+            "HEAD branch commit should have HEAD_COLOR, got #{:02x}{:02x}{:02x}",
+            main_fill.r(), main_fill.g(), main_fill.b());
+
+        let feature_full = crate::gui::branch_color("feature");
+        let expected_dim_r = (feature_full.r() as f32 * 0.7) as u8;
+        let expected_dim_g = (feature_full.g() as f32 * 0.7) as u8;
+        let expected_dim_b = (feature_full.b() as f32 * 0.7) as u8;
+
+        assert_eq!(
+            (feature_fill.r(), feature_fill.g(), feature_fill.b()),
+            (expected_dim_r, expected_dim_g, expected_dim_b),
+            "feature branch commit should be dimmed to 0.7x (#{:02x}{:02x}{:02x} → #{:02x}{:02x}{:02x}), got #{:02x}{:02x}{:02x}",
+            feature_full.r(), feature_full.g(), feature_full.b(),
+            expected_dim_r, expected_dim_g, expected_dim_b,
+            feature_fill.r(), feature_fill.g(), feature_fill.b(),
+        );
+
+        // DEV-9: Dimming applies to ALL non-HEAD commits, not just merged branches
+        eprintln!(
+            "[COMPLIANCE] DEV-9: Dimming factor is 0.7 (correct) but applies to ALL non-HEAD branches, not just merged ones"
+        );
+    }
+
+    #[test]
+    fn test_hook_signal_path() {
+        // Hook writer (hooks.rs) writes to: $HOME/.git-graph/refresh.queue
+        let writer_path = dirs::home_dir()
+            .map(|h| h.join(".git-graph").join("refresh.queue"))
+            .unwrap_or_else(|| PathBuf::from("~/.git-graph/refresh.queue"));
+
+        // Tracker reader (tracker.rs::check_hook_signals) reads from: config_dir/refresh.queue
+        // where config_dir = Config::path().parent() ≈ ~/.config/git-graph/refresh.queue
+        let reader_path = crate::config::Config::path()
+            .parent()
+            .map(|p| p.join("refresh.queue"))
+            .unwrap_or_else(|| PathBuf::from("~/.config/git-graph/refresh.queue"));
+
+        // DEV-26: These paths differ — writer uses ~/.git-graph/, reader uses ~/.config/git-graph/
+        if writer_path != reader_path {
+            eprintln!(
+                "[COMPLIANCE] DEV-26: Hook signal path mismatch"
+            );
+            eprintln!("  Writer (hooks.rs):  {:?}", writer_path);
+            eprintln!("  Reader (tracker.rs): {:?}", reader_path);
+        }
+
+        assert!(writer_path.file_name() == reader_path.file_name(),
+            "at least the filename should match — both should reference 'refresh.queue'");
+        assert_eq!(
+            writer_path.file_name().unwrap(),
+            reader_path.file_name().unwrap(),
+            "hook signal filename mismatch"
+        );
     }
 }

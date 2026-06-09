@@ -1,6 +1,6 @@
 #[cfg(test)]
 pub(crate) mod harness {
-use egui::{Context, RawInput, CentralPanel, Ui, FullOutput};
+use egui::{Context, Color32, RawInput, CentralPanel, Ui, FullOutput};
 
 /// A minimal test harness for rendering egui widgets headlessly.
 pub(crate) struct UiHarness {
@@ -56,6 +56,17 @@ impl UiHarness {
         /// Count line segment shapes.
         pub(crate) fn line_count(&self, output: &FullOutput) -> usize {
             self.shape_count(output, "LineSegment")
+        }
+
+        /// Extract fill colors of all Circle shapes.
+        pub(crate) fn circle_fills(&self, output: &FullOutput) -> Vec<Color32> {
+            output.shapes.iter().filter_map(|cs| {
+                if let egui::epaint::Shape::Circle(circle) = &cs.shape {
+                    Some(circle.fill)
+                } else {
+                    None
+                }
+            }).collect()
         }
     }
 }
