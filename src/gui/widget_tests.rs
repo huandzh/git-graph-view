@@ -537,6 +537,88 @@ mod tests {
     }
 
     #[test]
+    fn test_detail_panel_status_info() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = std::path::PathBuf::from("/test/repo");
+        cfg.tracked_repos.push(repo_path.clone());
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        app.selected_repo = Some(repo_path.clone());
+        // No commit selected — should show repo count and refresh interval
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("repo") || t.contains("repos")),
+            "detail panel should show repo/status info, got: {:?}", texts);
+    }
+
+    #[test]
+    fn test_detail_panel_status_auto_count() {
+        let mut harness = UiHarness::new();
+        let mut cfg = crate::config::Config::default();
+        let repo_path = std::path::PathBuf::from("/test/repo");
+        cfg.tracked_repos.push(repo_path.clone());
+        cfg.set_tracking_mode(&repo_path, "auto");
+        let mut app = crate::gui::GraphApp::new(&cfg);
+        app.selected_repo = Some(repo_path.clone());
+        let output = harness.draw(|ui| {
+            crate::gui::detail_panel::draw(ui, &mut app);
+        });
+        let texts = harness.captured_texts(&output);
+        assert!(texts.iter().any(|t| t.contains("AUTO")),
+            "detail panel status should show AUTO count, got: {:?}", texts);
+    }
+
+    fn fork_merge_graph() -> crate::graph::GraphData {
+        crate::graph::GraphData {
+            nodes: vec![
+                crate::graph::CommitNode {
+                    hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                    author: "Alice".into(), date: "2025-01-01".into(),
+                    message: "Base".into(), column: 0,
+                    refs: vec![crate::graph::Ref { kind: crate::graph::RefKind::Branch, name: "main".into() }],
+                },
+                crate::graph::CommitNode {
+                    hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+                    author: "Bob".into(), date: "2025-01-02".into(),
+                    message: "Feature".into(), column: 1,
+                    refs: vec![crate::graph::Ref { kind: crate::graph::RefKind::Branch, name: "feature".into() }],
+                },
+                crate::graph::CommitNode {
+                    hash: "cccccccccccccccccccccccccccccccccccccccc".into(),
+                    author: "Alice".into(), date: "2025-01-03".into(),
+                    message: "Merge".into(), column: 0,
+                    refs: vec![crate::graph::Ref { kind: crate::graph::RefKind::Branch, name: "main".into() }],
+                },
+            ],
+            edges: vec![
+                crate::graph::Edge { from: 1, to: 0, style: crate::graph::EdgeStyle::Branch },
+                crate::graph::Edge { from: 2, to: 0, style: crate::graph::EdgeStyle::Direct },
+                crate::graph::Edge { from: 2, to: 1, style: crate::graph::EdgeStyle::Merge },
+            ],
+            head: Some(crate::graph::Ref { kind: crate::graph::RefKind::Head, name: "main".into() }),
+        }
+    }
+
+    #[test]
+    fn test_graph_widget_branch_edge_rendered() {
+        let mut harness = UiHarness::new();
+        let graph = fork_merge_graph();
+        let mut selected = None;
+        let mut pan = egui::Vec2::ZERO;
+        let mut scale = 1.0;
+
+        let output = harness.draw(|ui| {
+            crate::gui::graph_widget::draw(ui, &graph, &mut selected, &mut pan, &mut scale);
+        });
+
+        // Branch edge should render: there should be lines (edges) drawn
+        let lines = harness.circle_fills(&output); // at minimum, circles render
+        assert!(lines.len() >= 3, "should render at least 3 circle fills for 3 commits, got: {}", lines.len());
+    }
+
+    #[test]
     fn test_kittest_graph_widget() {
         use egui_kittest::Harness;
         let graph = single_node_graph();

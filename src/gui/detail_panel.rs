@@ -37,16 +37,19 @@ pub fn draw(ui: &mut Ui, state: &mut super::GraphApp) {
                                 ui.colored_label(TEXT_COLOR, &label);
                             }
                         }
-
-                        ui.add_space(4.0);
-                        ui.separator();
-                        let repo_count = state.tracker.tracked_repos().len();
-                        let auto_count = state.tracking_modes.values().filter(|m| *m == "auto").count();
-                        ui.colored_label(DIM_TEXT, format!("{repo_count} repos ({auto_count} AUTO)  |  Refresh: every {interval}s", interval = state.refresh_interval_secs));
                         return;
                     }
                 }
             }
+        }
+        let repo_count = state.tracker.tracked_repos().len();
+        let auto_count = state.tracking_modes.values().filter(|m| *m == "auto").count();
+        if repo_count > 0 {
+            ui.add_space(4.0);
+            ui.colored_label(DIM_TEXT, format!("{repo_count} repos ({auto_count} AUTO)  |  Refresh: every {interval}s", interval = state.refresh_interval_secs));
+        }
+
+        if state.selected_repo.is_some() {
             ui.colored_label(DIM_TEXT, "Click a commit to see details");
         } else {
             ui.colored_label(DIM_TEXT, "Select a repo to begin");

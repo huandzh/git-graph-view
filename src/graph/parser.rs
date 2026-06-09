@@ -189,6 +189,60 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_edge_types_fork_merge() {
+        // Full fork+merge graph:
+        // * Base
+        // |\
+        // | * Feature work
+        // |/
+        // * Merge feature
+        let output =
+            "* a1111111111111111111111111111111111111111|Alice|2025-01-01|Base|HEAD -> main\n\
+             |\\\n\
+             | * b2222222222222222222222222222222222222222|Bob|2025-01-02|Feature work|feature\n\
+             |/\n\
+             * c3333333333333333333333333333333333333333|Alice|2025-01-03|Merge feature|\n";
+        let graph = parse_graph_output(output);
+        let branch = graph.edges.iter().filter(|e| e.style == EdgeStyle::Branch).count();
+        let direct = graph.edges.iter().filter(|e| e.style == EdgeStyle::Direct).count();
+        let merge = graph.edges.iter().filter(|e| e.style == EdgeStyle::Merge).count();
+        assert_eq!(branch, 1, "should have 1 Branch edge (fork from base to feature)");
+        assert_eq!(direct, 1, "should have 1 Direct edge (merge commit → base)");
+        assert_eq!(merge, 1, "should have 1 Merge edge (merge commit → feature)");
+        // Verify specific edges
+        assert!(graph.edges.iter().any(|e| e.from == 1 && e.to == 0 && e.style == EdgeStyle::Branch),
+            "feature commit (1) should have Branch edge to base (0)");
+        assert!(graph.edges.iter().any(|e| e.from == 2 && e.to == 0 && e.style == EdgeStyle::Direct),
+            "merge commit (2) should have Direct edge to base (0)");
+        assert!(graph.edges.iter().any(|e| e.from == 2 && e.to == 1 && e.style == EdgeStyle::Merge),
+            "merge commit (2) should have Merge edge to feature (1)");
+    }
+
+    #[test]
+    fn test_parse_nested_branches() {
+        // Nested branches:
+        // * Base
+        // |\
+        // | * Feature A
+        // | |\
+        // | | * Feature B
+        let output =
+            "* a1111111111111111111111111111111111111111|Alice|2025-01-01|Base|HEAD -> main\n\
+             |\\\n\
+             | * b2222222222222222222222222222222222222222|Bob|2025-01-02|Feature A|feature-a\n\
+             | |\\\n\
+             | | * c3333333333333333333333333333333333333333|Carol|2025-01-03|Feature B|feature-b\n";
+        let graph = parse_graph_output(output);
+        // Feature A should have Branch edge to Base
+        assert!(graph.edges.iter().any(|e| e.from == 1 && e.to == 0 && e.style == EdgeStyle::Branch),
+            "Feature A should have Branch edge to Base, edges: {:?}", graph.edges);
+        // Feature B should have Branch edge to Feature A
+        assert!(graph.edges.iter().any(|e| e.from == 2 && e.to == 1 && e.style == EdgeStyle::Branch),
+            "Feature B should have Branch edge to Feature A, edges: {:?}", graph.edges);
+        assert_eq!(graph.nodes.len(), 3);
+    }
+
+    #[test]
     fn test_ref_parse_branch() {
         let refs = Ref::parse("main");
         assert_eq!(refs.len(), 1);

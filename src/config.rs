@@ -110,4 +110,40 @@ mod tests {
         assert_eq!(cfg.get_tracking_mode(path), "man");
         assert!(!cfg.tracked_repos.contains(&PathBuf::from(path_str)));
     }
+
+    #[test]
+    fn test_remove_nonexistent_repo() {
+        let mut cfg = Config::default();
+        cfg.add_repo("/real/repo");
+        cfg.remove_repo("/nonexistent/repo");
+        assert_eq!(cfg.tracked_repos.len(), 1);
+    }
+
+    #[test]
+    fn test_add_duplicate_repo() {
+        let mut cfg = Config::default();
+        cfg.add_repo("/test/repo");
+        cfg.add_repo("/test/repo");
+        assert_eq!(cfg.tracked_repos.len(), 1);
+    }
+
+    #[test]
+    fn test_tracking_mode_idempotent() {
+        let mut cfg = Config::default();
+        let path = Path::new("/test/repo");
+        cfg.set_tracking_mode(path, "auto");
+        cfg.set_tracking_mode(path, "auto");
+        assert_eq!(cfg.get_tracking_mode(path), "auto");
+    }
+
+    #[test]
+    fn test_add_repo_preserves_mode() {
+        let mut cfg = Config::default();
+        let path = Path::new("/test/repo");
+        cfg.add_repo("/test/repo");
+        cfg.set_tracking_mode(path, "auto");
+        assert_eq!(cfg.get_tracking_mode(path), "auto");
+        cfg.add_repo("/test/repo");
+        assert_eq!(cfg.get_tracking_mode(path), "auto", "mode should be preserved after re-add");
+    }
 }
